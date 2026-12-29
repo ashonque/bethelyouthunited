@@ -145,6 +145,7 @@
         var photoProcessing = false;
         var isBusy = false;
         var website = { current: null, previous: null };
+        var keptPhoto = '';     /* old photo that is wanted for the new Friday too */
         var preserveDraftOnRelogin = false;
         var draftSavedAt = 0;       /* 0: the text in the form is not saved as a draft */
         var hasUnsavedText = false; /* another tab may have a draft too, so only own changes are written */
@@ -219,6 +220,7 @@
         function fillForm(data) {
             photoOpId += 1;
             photoProcessing = false;
+            keptPhoto = '';
             ui.setValue(fields.date.input, data.date || store.lastFriday());
             TEXTS.forEach(function (name) { fields[name].input.value = data[name] || ''; });
             fields.photo.input.value = '';
@@ -325,12 +327,29 @@
         ['input', 'change'].forEach(function (type) {
             fields.date.input.addEventListener(type, function () {
                 setFieldError('date', '');
+                leaveOldPhoto();
                 edited();
             });
         });
+
+        /* A photo belongs to its Friday: a recap for a newer Friday does not take it along. */
+        function leaveOldPhoto() {
+            var old = website.current, date = fields.date.input.value;
+            if (!old || !currentPhoto || currentPhoto !== old.photo || currentPhoto === keptPhoto) return;
+            if (date <= old.date || date > store.lastFriday()) return;
+            var agreed = consent.checked;
+            currentPhoto = '';
+            consent.checked = false;
+            ui.toast(statusEl, 'The photo of the old Friday was removed.', { action: { text: 'Keep it', run: function () {
+                keptPhoto = currentPhoto = old.photo;
+                consent.checked = agreed;
+                edited();
+            } } });
+        }
         lastFridayBtn.addEventListener('click', function () {
             ui.setValue(fields.date.input, store.lastFriday());
             setFieldError('date', '');
+            leaveOldPhoto();
             edited();
         });
         pickDateBtn.addEventListener('click', function () { ui.openPicker(fields.date.input); });
@@ -549,17 +568,19 @@
         });
 
         /* Changes the website: publish, delete, restore. */
-        function change(action, done, failed, trigger, undoable) {
+        function change(action, done, failed, trigger, options) {
             if (isBusy) return;
             setBusy(true);
             ui.showAlert(errorEl, '');
             ui.toast(statusEl, 'Saving\u2026', { busy: true });
             action().then(function (state) {
                 showWebsite(state);
-                if (isOnWebsite()) dropDraft();
+                /* Nothing of a published recap may slip into the next one, least of all the photo. */
+                if (options && options.clearForm) fillForm({});
+                if (isFormEmpty() || isOnWebsite()) dropDraft();
                 updateDraftBar();
                 ui.toast(statusEl, done + (state.live ? ' Visitors see the change now.' : ' It can take up to 5 minutes until visitors see the change.'),
-                    undoable ? { action: { text: 'Undo', run: restorePrevious } } : null);
+                    options && options.undoable ? { action: { text: 'Undo', run: restorePrevious } } : null);
             }).catch(function (err) {
                 if (err.code === 'login') {
                     handleSessionLoss();
@@ -611,7 +632,7 @@
         });
 
         setupDialog(publishDialog, 'publish', publishBtn, function () {
-            change(function () { return store.publish(getFormData()); }, 'Published.', 'Could not publish the recap.', publishBtn);
+            change(function () { return store.publish(getFormData()); }, 'Published.', 'Could not publish the recap.', publishBtn, { clearForm: true });
         });
 
         undoBtn.addEventListener('click', function () {
@@ -627,7 +648,7 @@
             if (!isBusy) ui.openDialog(deleteDialog);
         });
         setupDialog(deleteDialog, 'delete', deleteBtn, function () {
-            change(store.remove, 'Deleted.', 'Could not delete the recap.', undoBtn, true);
+            change(store.remove, 'Deleted.', 'Could not delete the recap.', undoBtn, { undoable: true });
         });
 
         /* Edit the recap that is on the website */
