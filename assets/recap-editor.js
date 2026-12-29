@@ -130,6 +130,8 @@
         var loginView = document.getElementById('login-view');
         var loginForm = document.getElementById('login-form');
         var loginBtn = document.getElementById('login-btn');
+        var loginName = document.getElementById('login-name');
+        var userName = document.getElementById('user-name');
         var loginId = document.getElementById('login-id');
         var loginKey = document.getElementById('login-key');
         var loginError = document.getElementById('login-error');
@@ -458,7 +460,7 @@
             showEditorError('');
             showEditorStatus('');
             showLoginView('Your key no longer works. Please log in again; what you typed is still here.');
-            loginId.focus();
+            (loginName.value.trim() ? loginId : loginName).focus();
         }
 
         /* The calendar part noticed that the key stopped working. */
@@ -530,13 +532,20 @@
         /* Login form submit */
         loginForm.addEventListener('submit', function (e) {
             e.preventDefault();
-            loginBtn.disabled = true;
             hideSecrets();
             showLoginError('');
+            var name = loginName.value.trim().replace(/\s+/g, ' ');
+            if (!name) {
+                showLoginError('Please enter your name.');
+                loginName.focus();
+                return;
+            }
+            loginBtn.disabled = true;
             store.signIn(loginId.value, loginKey.value)
                 .then(function () {
                     loginId.value = '';
                     loginKey.value = '';
+                    userName.textContent = name;
                     enterEditor();
                 })
                 .catch(function (err) {
@@ -555,6 +564,8 @@
             store.signOut()
                 .then(function () {
                     preserveDraftOnRelogin = false;
+                    loginName.value = '';
+                    userName.textContent = '';
                     resetFormForNewRecap();
                     showEditorError('');
                     showEditorStatus('');

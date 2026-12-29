@@ -22,7 +22,7 @@
     <link rel="manifest" href="../site.webmanifest">
     <link rel="shortcut icon" href="../favicon.ico">
 
-    <link rel="stylesheet" href="../assets/recap.css?v=8">
+    <link rel="stylesheet" href="../assets/recap.css?v=9">
     <link rel="stylesheet" href="../assets/calendar.css?v=2">
 </head>
 <body class="rcp-body">
@@ -62,6 +62,12 @@
                 <div id="login-error" class="rcp-banner rcp-banner--error" role="alert" hidden></div>
 
                 <form id="login-form" class="rcp-login-form" novalidate>
+                    <div class="rcp-field">
+                        <label for="login-name" class="rcp-label">Your name</label>
+                        <input id="login-name" name="name" class="rcp-input" type="text" autocomplete="name" spellcheck="false" maxlength="60" required aria-describedby="hint-name">
+                        <p id="hint-name" class="rcp-hint">Only shown to you in the editor.</p>
+                    </div>
+
                     <div class="rcp-field">
                         <label for="login-id" class="rcp-label">Your ID number</label>
                         <div class="rcp-secret">
@@ -104,7 +110,7 @@
             <div class="rcp-editor-top">
                 <div class="rcp-user-info">
                     <span class="rcp-user-dot" aria-hidden="true"></span>
-                    <span>Logged in until you close or reload this page</span>
+                    <span>Logged in as <strong id="user-name"></strong> until you close or reload this page</span>
                 </div>
                 <button id="logout-btn" type="button" class="rcp-btn rcp-btn--ghost">Log out</button>
             </div>
@@ -405,9 +411,9 @@
         <p>&copy; 2026 Bethel Youth United &middot; <a href="../index.html">Back to site</a> &middot; <a href="../friday-recap/">Friday Recap</a></p>
     </footer>
 
-    <script src="../assets/recap-store.js?v=8"></script>
-    <script src="../assets/recap-page.js?v=8"></script>
-    <script src="../assets/recap-editor.js?v=8"></script>
+    <script src="../assets/recap-store.js?v=9"></script>
+    <script src="../assets/recap-page.js?v=9"></script>
+    <script src="../assets/recap-editor.js?v=9"></script>
     <script src="../assets/calendar.js?v=2"></script>
     <script src="../assets/calendar-editor.js?v=2"></script>
 </body>

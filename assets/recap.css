@@ -1293,3 +1293,5 @@ footer a {
 .rcp-eye:hover, .rcp-eye[aria-pressed="true"] { color: #e6b85c; }
 .rcp-eye:focus-visible { outline: 2px solid #e6b85c; outline-offset: -2px; }
 .rcp-eye[aria-pressed="true"] .rcp-eye-slash { display: none; }
+
+.rcp-user-info strong { overflow-wrap: anywhere; }
