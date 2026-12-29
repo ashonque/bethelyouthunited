@@ -22,7 +22,7 @@
     <link rel="manifest" href="../site.webmanifest">
     <link rel="shortcut icon" href="../favicon.ico">
 
-    <link rel="stylesheet" href="../assets/recap.css?v=7">
+    <link rel="stylesheet" href="../assets/recap.css?v=8">
     <link rel="stylesheet" href="../assets/calendar.css?v=2">
 </head>
 <body class="rcp-body">
@@ -64,7 +64,16 @@
                 <form id="login-form" class="rcp-login-form" novalidate>
                     <div class="rcp-field">
                         <label for="login-id" class="rcp-label">Your ID number</label>
-                        <input id="login-id" name="id-number" class="rcp-input" type="password" inputmode="numeric" autocomplete="off" maxlength="20" required aria-describedby="hint-id">
+                        <div class="rcp-secret">
+                            <input id="login-id" name="id-number" class="rcp-input" type="password" inputmode="numeric" autocomplete="off" maxlength="20" required aria-describedby="hint-id">
+                            <button type="button" class="rcp-eye" data-shows="login-id" aria-label="Show ID number" aria-pressed="false">
+                                <svg class="rcp-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                                    <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/>
+                                    <circle cx="12" cy="12" r="3"/>
+                                    <path class="rcp-eye-slash" d="M4 4l16 16"/>
+                                </svg>
+                            </button>
+                        </div>
                         <p id="hint-id" class="rcp-hint">The number you got from the site owner.</p>
                     </div>
 
@@ -72,7 +81,16 @@
                         <label for="login-key" class="rcp-label">Your recap key</label>
                         <!-- The name lets password managers offer to remember the key. -->
                         <input type="text" name="username" value="friday-recap" autocomplete="username" hidden>
-                        <input id="login-key" name="password" class="rcp-input" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" maxlength="300" required aria-describedby="hint-key">
+                        <div class="rcp-secret">
+                            <input id="login-key" name="password" class="rcp-input" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" maxlength="300" required aria-describedby="hint-key">
+                            <button type="button" class="rcp-eye" data-shows="login-key" aria-label="Show recap key" aria-pressed="false">
+                                <svg class="rcp-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                                    <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/>
+                                    <circle cx="12" cy="12" r="3"/>
+                                    <path class="rcp-eye-slash" d="M4 4l16 16"/>
+                                </svg>
+                            </button>
+                        </div>
                         <p id="hint-key" class="rcp-hint">Paste the key you got from the site owner. Keep it private, like a password.</p>
                     </div>
 
@@ -387,9 +405,9 @@
         <p>&copy; 2026 Bethel Youth United &middot; <a href="../index.html">Back to site</a> &middot; <a href="../friday-recap/">Friday Recap</a></p>
     </footer>
 
-    <script src="../assets/recap-store.js?v=7"></script>
-    <script src="../assets/recap-page.js?v=7"></script>
-    <script src="../assets/recap-editor.js?v=7"></script>
+    <script src="../assets/recap-store.js?v=8"></script>
+    <script src="../assets/recap-page.js?v=8"></script>
+    <script src="../assets/recap-editor.js?v=8"></script>
     <script src="../assets/calendar.js?v=2"></script>
     <script src="../assets/calendar-editor.js?v=2"></script>
 </body>

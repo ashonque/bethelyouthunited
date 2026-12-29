@@ -507,10 +507,31 @@
             });
         }
 
+        /* Eye buttons: show or hide what was typed */
+        var eyeButtons = loginForm.querySelectorAll('.rcp-eye');
+
+        function showSecret(button, show) {
+            document.getElementById(button.dataset.shows).type = show ? 'text' : 'password';
+            button.setAttribute('aria-pressed', show ? 'true' : 'false');
+        }
+
+        function hideSecrets() {
+            eyeButtons.forEach(function (button) { showSecret(button, false); });
+        }
+
+        eyeButtons.forEach(function (button) {
+            /* Keep the cursor in the field */
+            button.addEventListener('mousedown', function (e) { e.preventDefault(); });
+            button.addEventListener('click', function () {
+                showSecret(button, button.getAttribute('aria-pressed') !== 'true');
+            });
+        });
+
         /* Login form submit */
         loginForm.addEventListener('submit', function (e) {
             e.preventDefault();
             loginBtn.disabled = true;
+            hideSecrets();
             showLoginError('');
             store.signIn(loginId.value, loginKey.value)
                 .then(function () {
