@@ -22,8 +22,8 @@
     <link rel="manifest" href="../site.webmanifest">
     <link rel="shortcut icon" href="../favicon.ico">
 
-    <link rel="stylesheet" href="../assets/recap.css?v=5">
-    <link rel="stylesheet" href="../assets/calendar.css?v=1">
+    <link rel="stylesheet" href="../assets/recap.css?v=6">
+    <link rel="stylesheet" href="../assets/calendar.css?v=2">
 </head>
 <body class="rcp-body">
 
@@ -229,6 +229,17 @@
                                 </div>
 
                                 <div class="rcp-field">
+                                    <label for="ev-type" class="rcp-label">Type</label>
+                                    <select id="ev-type" name="type" class="rcp-input cal-type-select" aria-describedby="hint-ev-type">
+                                        <option value="special" selected>Special (gold)</option>
+                                        <option value="bible">Bible class (green)</option>
+                                        <option value="prayer">Prayer (red)</option>
+                                    </select>
+                                    <p id="hint-ev-type" class="rcp-hint">The weekly Friday Bible class appears by itself. A Bible class you add on a Friday replaces it on that day.</p>
+                                    <p id="err-ev-type" class="rcp-field-error" hidden></p>
+                                </div>
+
+                                <div class="rcp-field">
                                     <label for="ev-date" class="rcp-label">Date</label>
                                     <input id="ev-date" name="date" type="date" class="rcp-input" required aria-describedby="hint-ev-date">
                                     <p id="hint-ev-date" class="rcp-hint">First day of the event (German time).</p>
@@ -370,10 +381,10 @@
         <p>&copy; 2026 Bethel Youth United &middot; <a href="../index.html">Back to site</a> &middot; <a href="../friday-recap/">Friday Recap</a></p>
     </footer>
 
-    <script src="../assets/recap-store.js?v=5"></script>
-    <script src="../assets/recap-page.js?v=5"></script>
-    <script src="../assets/recap-editor.js?v=5"></script>
-    <script src="../assets/calendar.js?v=1"></script>
-    <script src="../assets/calendar-editor.js?v=1"></script>
+    <script src="../assets/recap-store.js?v=6"></script>
+    <script src="../assets/recap-page.js?v=6"></script>
+    <script src="../assets/recap-editor.js?v=6"></script>
+    <script src="../assets/calendar.js?v=2"></script>
+    <script src="../assets/calendar-editor.js?v=2"></script>
 </body>
 </html>

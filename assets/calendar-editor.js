@@ -131,6 +131,11 @@
                 counter: document.getElementById('count-ev-title'),
                 limit: limits.title
             },
+            type: {
+                input: document.getElementById('ev-type'),
+                err: document.getElementById('err-ev-type'),
+                hintId: 'hint-ev-type'
+            },
             date: {
                 input: document.getElementById('ev-date'),
                 err: document.getElementById('err-ev-date'),
@@ -167,7 +172,7 @@
             }
         };
 
-        var fieldOrder = ['title', 'date', 'endDate', 'start', 'end', 'place', 'details'];
+        var fieldOrder = ['title', 'type', 'date', 'endDate', 'start', 'end', 'place', 'details'];
 
         /* List & undo */
         var eventListEl = document.getElementById('event-list');
@@ -339,6 +344,7 @@
         function getFormValues() {
             return {
                 title: fields.title.input.value,
+                type: fields.type.input.value,
                 date: fields.date.input.value,
                 endDate: fields.endDate.input.value,
                 start: fields.start.input.value,
@@ -365,6 +371,7 @@
             fieldOrder.forEach(function (name) {
                 if (fields[name].input) fields[name].input.value = '';
             });
+            fields.type.input.value = 'special';
             clearAllFieldErrors();
             updateAllCounters();
             syncEditModeUI();
@@ -373,6 +380,7 @@
         function startEditing(ev) {
             editingId = ev.id;
             fields.title.input.value = ev.title || '';
+            fields.type.input.value = ev.type || 'special';
             fields.date.input.value = ev.date || '';
             fields.endDate.input.value = ev.endDate || '';
             fields.start.input.value = ev.start || '';
@@ -410,7 +418,7 @@
 
             var metaEl = document.createElement('div');
             metaEl.className = 'cal-edit-row-meta';
-            metaEl.textContent = formatRowDate(ev) + ' \u00B7 ' + formatTimeText(ev);
+            metaEl.textContent = formatRowDate(ev) + ' \u00B7 ' + formatTimeText(ev) + ' \u00B7 ' + store.types[ev.type];
 
             info.appendChild(titleEl);
             info.appendChild(metaEl);
@@ -621,6 +629,7 @@
             var payload = {
                 id: wasEditing ? editingId : '',
                 title: values.title,
+                type: values.type,
                 date: values.date,
                 endDate: values.endDate,
                 start: values.start,

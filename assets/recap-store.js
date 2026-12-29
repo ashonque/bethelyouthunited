@@ -6,7 +6,8 @@
  * The key is kept in memory only and is sent to api.github.com only.
  *
  * Recap: { date:'YYYY-MM-DD', topic, passage, summary, verse, photo, publishedAt }
- * Event: { id, title, date:'YYYY-MM-DD', endDate:'' or later date, start:'HH:MM' or '', end, place, details }
+ * Event: { id, title, type:'bible'|'prayer'|'special', date:'YYYY-MM-DD', endDate:'' or later date,
+ *          start:'HH:MM' or '', end, place, details }
  */
 (function () {
     'use strict';
@@ -20,7 +21,12 @@
     var LIMITS = { topic: 100, passage: 80, summary: 1200, verse: 300 };
     var MAX_PHOTO_CHARS = 700000;
     var EVENT_LIMITS = { title: 80, place: 100, details: 500 };
+    var EVENT_TYPES = { bible: 'Bible class', prayer: 'Prayer', special: 'Special' };
     var MAX_EVENTS = 200;
+    /* Shown on every Friday that has no Bible class of its own in events.json. */
+    var WEEKLY = { title: 'Weekly Bible Class', type: 'bible', start: '20:30', place: 'Zoom' };
+    var WEEKLY_END = '22:30';
+    var ZOOM = 'https://us06web.zoom.us/j/85421151544?pwd=TjNYd080NitrRWhwOWdwUTN1c2kyQT09';
 
     var key = '';
 
@@ -88,9 +94,10 @@
     function validateEvent(input) {
         var event = {}, errors = {};
         input = input || {};
-        ['id', 'title', 'date', 'endDate', 'start', 'end', 'place', 'details'].forEach(function (f) {
+        ['id', 'title', 'type', 'date', 'endDate', 'start', 'end', 'place', 'details'].forEach(function (f) {
             event[f] = String(input[f] == null ? '' : input[f]).replace(/\r\n?/g, '\n').trim();
         });
+        if (!Object.prototype.hasOwnProperty.call(EVENT_TYPES, event.type)) event.type = 'special';
         if (event.endDate === event.date) event.endDate = '';
         if (!event.title) errors.title = 'Please enter a title.';
         if (!validDate(event.date)) errors.date = 'Please choose a date.';
@@ -117,6 +124,84 @@
             var x = a.date + (a.start || '00:00') + a.title, y = b.date + (b.start || '00:00') + b.title;
             return x < y ? -1 : x > y ? 1 : 0;
         });
+    }
+
+    /* The Fridays from..to (dates) on which the weekly Bible class takes place. */
+    function weeklyDates(events, from, to) {
+        var dates = [], day = addDays(from, (12 - new Date(from + 'T00:00:00Z').getUTCDay()) % 7);
+        function replaced(event) {
+            return event.type === 'bible' && event.date <= day && (event.endDate || event.date) >= day;
+        }
+        for (; day <= to; day = addDays(day, 7)) {
+            if (!events.some(replaced)) dates.push(day);
+        }
+        return dates;
+    }
+
+    /* The saved events plus the weekly Bible classes between two dates. */
+    function schedule(events, from, to) {
+        return sortEvents(events.concat(weeklyDates(events, from, to).map(function (date) {
+            return {
+                id: 'weekly-' + date, title: WEEKLY.title, type: WEEKLY.type, date: date, endDate: '',
+                start: WEEKLY.start, end: '', place: WEEKLY.place, details: '', weekly: true
+            };
+        })));
+    }
+
+    /* Calendar file (.ics) with the coming events and the weekly Bible class as a repeating entry. */
+    function toIcs(events) {
+        var from = today(), encoder = new TextEncoder();
+        var stamp = new Date().toISOString().replace(/[-:]|\.\d+/g, '');
+        function text(value) {
+            return value.replace(/\\/g, '\\\\').replace(/([;,])/g, '\\$1').replace(/\n/g, '\\n');
+        }
+        function at(date, time) {
+            return ';TZID=Europe/Berlin:' + date.replace(/-/g, '') + 'T' + time.replace(':', '') + '00';
+        }
+        /* Lines may be 75 bytes long at most. */
+        function fold(line) {
+            var out = '', size = 0;
+            Array.from(line).forEach(function (char) {
+                var bytes = encoder.encode(char).length;
+                if (size + bytes > 73) { out += '\r\n '; size = 1; }
+                out += char;
+                size += bytes;
+            });
+            return out;
+        }
+        var lines = [
+            'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Bethel Youth United//Calendar//EN', 'CALSCALE:GREGORIAN',
+            'METHOD:PUBLISH', 'X-WR-CALNAME:Bethel Youth United', 'X-WR-TIMEZONE:Europe/Berlin',
+            'BEGIN:VTIMEZONE', 'TZID:Europe/Berlin',
+            'BEGIN:DAYLIGHT', 'TZOFFSETFROM:+0100', 'TZOFFSETTO:+0200', 'TZNAME:CEST', 'DTSTART:19700329T020000',
+            'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU', 'END:DAYLIGHT',
+            'BEGIN:STANDARD', 'TZOFFSETFROM:+0200', 'TZOFFSETTO:+0100', 'TZNAME:CET', 'DTSTART:19701025T030000',
+            'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU', 'END:STANDARD', 'END:VTIMEZONE'
+        ];
+        events.forEach(function (event) {
+            var last = event.endDate || event.date;
+            if (last < from) return;
+            lines.push('BEGIN:VEVENT', 'UID:' + event.id.replace(/[^\w-]/g, '') + '@bethelyouthunited.com', 'DTSTAMP:' + stamp);
+            if (event.start) {
+                lines.push('DTSTART' + at(event.date, event.start));
+                if (event.end || event.endDate) lines.push('DTEND' + at(last, event.end || '23:59'));
+            } else {
+                lines.push('DTSTART;VALUE=DATE:' + event.date.replace(/-/g, ''));
+                lines.push('DTEND;VALUE=DATE:' + addDays(last, 1).replace(/-/g, ''));
+            }
+            lines.push('SUMMARY:' + text(event.title));
+            if (event.place) lines.push('LOCATION:' + text(event.place));
+            if (event.details) lines.push('DESCRIPTION:' + text(event.details));
+            lines.push('END:VEVENT');
+        });
+        /* Same UID as byu-weekly.ics, so nobody gets the class twice. */
+        var held = weeklyDates(events, from, addDays(from, 1200));
+        var skipped = weeklyDates([], held[0], addDays(from, 1200)).filter(function (d) { return held.indexOf(d) === -1; });
+        lines.push('BEGIN:VEVENT', 'UID:byu-weekly-bible-class@bethelyouthunited.com', 'DTSTAMP:' + stamp,
+            'DTSTART' + at(held[0], WEEKLY.start), 'DTEND' + at(held[0], WEEKLY_END), 'RRULE:FREQ=WEEKLY;BYDAY=FR');
+        skipped.forEach(function (date) { lines.push('EXDATE' + at(date, WEEKLY.start)); });
+        lines.push('SUMMARY:BYU ' + WEEKLY.title, 'LOCATION:' + text('Zoom (online) - ' + ZOOM), 'URL:' + ZOOM, 'END:VEVENT', 'END:VCALENDAR');
+        return lines.map(fold).join('\r\n') + '\r\n';
     }
 
     /* A damaged file or entry is skipped instead of breaking the page. */
@@ -386,9 +471,12 @@
     /* Calendar. Lists are sorted by date. Changes return { current, previous, live }. */
     window.EventStore = {
         limits: EVENT_LIMITS,
+        types: EVENT_TYPES,
         today: today,
         addDays: addDays,
         validate: validateEvent,
+        schedule: schedule,
+        toIcs: toIcs,
 
         /* Public */
         getEvents: eventsFile.getPublic,

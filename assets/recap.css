@@ -1272,3 +1272,11 @@ footer a {
     align-items: center;
     min-height: 44px;
 }
+
+/* Privacy page */
+.rcp-legal { padding: clamp(1.25rem, 4vw, 2.5rem); max-width: 48rem; margin: 0 auto; }
+.rcp-legal h2 { font-family: var(--rcp-font-serif); font-size: 1.5rem; font-weight: 600; line-height: 1.25; margin: 1.75rem 0 0.5rem; }
+.rcp-legal h2:first-child { margin-top: 0; }
+.rcp-legal p { line-height: 1.7; margin: 0 0 0.75rem; overflow-wrap: anywhere; }
+.rcp-legal a { color: #5fc27e; text-underline-offset: 3px; }
+.rcp-legal .rcp-legal-date { margin: 1.75rem 0 0; font-size: 0.875rem; opacity: 0.75; }
