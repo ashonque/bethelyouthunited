@@ -82,30 +82,35 @@
 
     var key = '';
 
-    /* The login is remembered in this browser until "Log out". The ID number itself is not stored. Removing
-       a check value from ID_CHECK ends the remembered logins of that person only. */
+    /* The login is remembered in this browser until "Log out" or, if the person did not want that, in this
+       tab only until it is closed. The ID number itself is not stored. Removing a check value from ID_CHECK
+       ends the remembered logins of that person only. */
     var LOGIN = 'byu-login';
     var remembered = false;
 
     function savedLogin() {
         try {
-            var saved = JSON.parse(localStorage.getItem(LOGIN));
+            var saved = JSON.parse(sessionStorage.getItem(LOGIN) || localStorage.getItem(LOGIN));
             return saved && ID_CHECK.hashes.indexOf(saved.check) !== -1 && KEY_FORMAT.test(saved.key) && typeof saved.name === 'string' ? saved : null;
         } catch (e) {
             return null;
         }
     }
 
-    function rememberLogin(name, check) {
+    function rememberLogin(name, check, keep) {
+        forgetLogin();
         try {
-            localStorage.setItem(LOGIN, JSON.stringify({ key: key, name: name, check: check }));
+            (keep ? localStorage : sessionStorage).setItem(LOGIN, JSON.stringify({ key: key, name: name, check: check }));
             remembered = true;
         } catch (e) { /* storage not allowed: logged in until the page is closed */ }
     }
 
     function forgetLogin() {
         remembered = false;
-        try { localStorage.removeItem(LOGIN); } catch (e) { /* nothing stored */ }
+        try {
+            sessionStorage.removeItem(LOGIN);
+            localStorage.removeItem(LOGIN);
+        } catch (e) { /* nothing stored */ }
     }
 
     /* Date and time in Germany right now, as numbers. */
@@ -207,7 +212,7 @@
         });
         if (event.end && !event.start) errors.start = 'Please enter the start time too.';
         else if (event.end && !event.endDate && !errors.end && event.end <= event.start) {
-            errors.end = 'The end must be after the start. If it ends after midnight, set the last day too.';
+            errors.end = 'The end must be after the start. If it ends after midnight, turn on \u201CLasts more than one day\u201D.';
         }
         Object.keys(EVENT_LIMITS).forEach(function (f) {
             if (event[f].length > EVENT_LIMITS[f]) errors[f] = 'Please keep this under ' + EVENT_LIMITS[f] + ' characters.';
@@ -788,13 +793,13 @@
         onChange: recapFile.onChange,
 
         /* Editor only. The login also opens the calendar. */
-        signIn: async function (id, value, name) {
+        signIn: async function (id, value, name, keep) {
             id = String(id || '').replace(/\s/g, '');
             value = String(value || '').trim();
             if (!id) throw fail('Please enter your ID number.', 'empty-id');
-            if (!value) throw fail('Please enter your recap key.', 'empty-key');
+            if (!value) throw fail('Please enter your editor key.', 'empty-key');
             if (!KEY_FORMAT.test(value)) {
-                throw fail('This does not look like a recap key. It starts with \u201Cgithub_pat_\u201D.', 'key');
+                throw fail('This does not look like an editor key. It starts with \u201Cgithub_pat_\u201D.', 'key');
             }
             var check = await checkId(id);
             if (!check) throw fail('This ID number is not right.', 'id');
@@ -806,7 +811,7 @@
                 key = '';
                 throw err.code === 'login' ? fail('This key is wrong, expired or was cancelled.', 'key') : err;
             }
-            rememberLogin(name, check);
+            rememberLogin(name, check, keep);
         },
         /* After a reload: continues the remembered login. Returns its name, or null. */
         resume: function () {
@@ -816,6 +821,8 @@
             remembered = true;
             return saved.name;
         },
+        /* Where drafts belong: next to the login, so nothing stays behind if the login is not kept. */
+        draftStorage: function () { return sessionStorage.getItem(LOGIN) ? sessionStorage : localStorage; },
         /* True if another tab of this browser logged out. */
         endedElsewhere: function () { return remembered && !savedLogin(); },
         signOut: async function () { forgetLogin(); key = ''; recapFile.forget(); eventsFile.forget(); weeklyFile.forget(); },
@@ -848,6 +855,7 @@
         limits: EVENT_LIMITS,
         types: EVENT_TYPES,
         today: today,
+        clock: clock,
         addDays: addDays,
         validate: validateEvent,
         schedule: schedule,

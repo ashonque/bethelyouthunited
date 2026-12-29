@@ -1,6 +1,6 @@
-/* Recap Editor controller.
+/* Login and "Friday Recap" page of the editor.
  *
- * Talks exclusively to window.RecapStore and renders live preview via window.renderRecap.
+ * Talks to window.RecapStore only and renders the preview via window.renderRecap.
  * All dynamic text uses textContent / .value / safe img.src only.
  */
 (function () {
@@ -11,45 +11,11 @@
     var MAX_DATA_URL_CHARS = 700000;
     var ALLOWED_TYPES = /^image\/(jpeg|png|webp)$/;
     var SAFE_PHOTO_RE = /^data:image\/(jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
+    var DRAFT = 'byu-recap-draft';
+    var AUTOSAVE_MS = 1500;
+    var TEXTS = ['topic', 'passage', 'summary', 'verse'];
 
-    var fullDateFmt = new Intl.DateTimeFormat('en-GB', {
-        timeZone: 'UTC',
-        weekday: 'long',
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric'
-    });
-
-    function clearElement(el) {
-        while (el.firstChild) {
-            el.removeChild(el.firstChild);
-        }
-    }
-
-    function formatDateWords(dateStr) {
-        if (typeof dateStr !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return '';
-        var d = new Date(dateStr + 'T12:00:00Z');
-        if (isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== dateStr) return '';
-        return fullDateFmt.format(d);
-    }
-
-    function openDialog(dialog) {
-        if (!dialog) return;
-        if (typeof dialog.showModal === 'function') {
-            if (!dialog.open) dialog.showModal();
-        } else {
-            dialog.setAttribute('open', '');
-        }
-    }
-
-    function closeDialog(dialog) {
-        if (!dialog) return;
-        if (typeof dialog.close === 'function') {
-            if (dialog.open) dialog.close();
-        } else {
-            dialog.removeAttribute('open');
-        }
-    }
+    function byId(id) { return document.getElementById(id); }
 
     function decodeImageFile(file) {
         return new Promise(function (resolve, reject) {
@@ -121,375 +87,395 @@
     }
 
     function initEditor() {
-        var store = window.RecapStore;
-        if (!store) return;
+        var store = window.RecapStore, ui = window.EditorShell;
+        if (!store || !ui) return;
 
-        var limits = store.limits || { topic: 100, passage: 80, summary: 1200, verse: 300 };
+        /* Login */
+        var loginView = byId('login-view');
+        var loginForm = byId('login-form');
+        var loginBtn = byId('login-btn');
+        var loginName = byId('login-name');
+        var loginId = byId('login-id');
+        var loginKey = byId('login-key');
+        var loginKeep = byId('login-keep');
+        var loginError = byId('login-error');
+        var logNote = byId('log-note');
 
-        /* Views & alerts */
-        var loginView = document.getElementById('login-view');
-        var loginForm = document.getElementById('login-form');
-        var loginBtn = document.getElementById('login-btn');
-        var loginName = document.getElementById('login-name');
-        var userName = document.getElementById('user-name');
-        var logNote = document.getElementById('log-note');
-        var loginId = document.getElementById('login-id');
-        var loginKey = document.getElementById('login-key');
-        var loginError = document.getElementById('login-error');
+        /* Editor */
+        var editorView = byId('editor-view');
+        var logoutBtn = byId('logout-btn');
+        var statusEl = byId('editor-status');
+        var errorEl = byId('editor-error');
+        var recapForm = byId('recap-form');
+        var publishBtn = byId('publish-btn');
+        var loadCurrentBtn = byId('load-current');
+        var deleteBtn = byId('delete-btn');
+        var undoBtn = byId('undo-btn');
 
-        var editorView = document.getElementById('editor-view');
-        var logoutBtn = document.getElementById('logout-btn');
-        var editorStatus = document.getElementById('editor-status');
-        var editorError = document.getElementById('editor-error');
+        var fields = {};
+        ['date'].concat(TEXTS, 'photo').forEach(function (name) {
+            fields[name] = { input: byId('f-' + name), err: byId('err-' + name), counter: byId('count-' + name), limit: store.limits[name] };
+        });
+        var lastFridayBtn = byId('date-last');
+        var pickDateBtn = byId('date-pick');
+        var topicOk = byId('topic-ok');
 
-        /* Form & fields */
-        var recapForm = document.getElementById('recap-form');
-        var loadCurrentBtn = document.getElementById('load-current');
-        var publishBtn = document.getElementById('publish-btn');
+        var photoDrop = byId('photo-drop');
+        var photoDropText = byId('photo-drop-text');
+        var photoThumbBox = byId('photo-thumb-box');
+        var photoThumbImg = byId('photo-thumb-img');
+        var consent = byId('f-consent');
+        var PHOTO_PROMPT = photoDropText.textContent;
 
-        var fields = {
-            date: {
-                input: document.getElementById('f-date'),
-                err: document.getElementById('err-date'),
-                hintId: 'hint-date'
-            },
-            topic: {
-                input: document.getElementById('f-topic'),
-                err: document.getElementById('err-topic'),
-                hintId: 'hint-topic',
-                counter: document.getElementById('count-topic'),
-                limit: limits.topic
-            },
-            passage: {
-                input: document.getElementById('f-passage'),
-                err: document.getElementById('err-passage'),
-                hintId: 'hint-passage',
-                counter: document.getElementById('count-passage'),
-                limit: limits.passage
-            },
-            summary: {
-                input: document.getElementById('f-summary'),
-                err: document.getElementById('err-summary'),
-                hintId: 'hint-summary',
-                counter: document.getElementById('count-summary'),
-                limit: limits.summary
-            },
-            verse: {
-                input: document.getElementById('f-verse'),
-                err: document.getElementById('err-verse'),
-                hintId: 'hint-verse',
-                counter: document.getElementById('count-verse'),
-                limit: limits.verse
-            },
-            photo: {
-                input: document.getElementById('f-photo'),
-                err: document.getElementById('err-photo'),
-                hintId: 'hint-photo'
-            }
-        };
+        var draftDot = byId('draft-dot');
+        var draftText = byId('draft-state');
+        var draftSaveBtn = byId('draft-save');
+        var draftDiscardBtn = byId('draft-discard');
+        var draftBadge = byId('badge-recap');
 
-        var fieldOrder = ['date', 'topic', 'passage', 'summary', 'verse', 'photo'];
-
-        var photoThumbBox = document.getElementById('photo-thumb-box');
-        var photoThumbImg = document.getElementById('photo-thumb-img');
-        var photoThumbCaption = document.getElementById('photo-thumb-caption');
-        var photoRemoveBtn = document.getElementById('photo-remove');
-
-        /* "On the page now" panel */
-        var liveCurrentTopic = document.getElementById('live-current-topic');
-        var liveCurrentDate = document.getElementById('live-current-date');
-        var livePrevItem = document.getElementById('live-prev-item');
-        var livePrevTopic = document.getElementById('live-prev-topic');
-        var livePrevDate = document.getElementById('live-prev-date');
-        var undoWrap = document.getElementById('undo-wrap');
-        var undoBtn = document.getElementById('undo-btn');
-        var deleteWrap = document.getElementById('delete-wrap');
-        var deleteBtn = document.getElementById('delete-btn');
-
-        /* Preview */
-        var previewContainer = document.getElementById('preview-container');
-
-        /* Dialogs */
-        var publishDialog = document.getElementById('publish-dialog');
-        var publishConfirm = document.getElementById('publish-confirm');
-        var publishCancel = document.getElementById('publish-cancel');
-
-        var undoDialog = document.getElementById('undo-dialog');
-        var undoDialogText = document.getElementById('undo-dialog-text');
-        var undoConfirm = document.getElementById('undo-confirm');
-        var undoCancel = document.getElementById('undo-cancel');
-
-        var deleteDialog = document.getElementById('delete-dialog');
-        var deleteConfirm = document.getElementById('delete-confirm');
-        var deleteCancel = document.getElementById('delete-cancel');
-
-        var loadDialog = document.getElementById('load-dialog');
-        var loadConfirm = document.getElementById('load-confirm');
-        var loadCancel = document.getElementById('load-cancel');
+        var publishDialog = byId('publish-dialog');
+        var undoDialog = byId('undo-dialog');
+        var deleteDialog = byId('delete-dialog');
+        var loadDialog = byId('load-dialog');
+        var dialogs = [publishDialog, undoDialog, deleteDialog, loadDialog];
 
         /* State */
         var currentPhoto = '';
         var photoOpId = 0;
         var photoProcessing = false;
         var isBusy = false;
-        var lastKnownState = { current: null, previous: null };
+        var website = { current: null, previous: null };
         var preserveDraftOnRelogin = false;
+        var draftSavedAt = 0;       /* 0: the text in the form is not saved as a draft */
+        var hasUnsavedText = false; /* another tab may have a draft too, so only own changes are written */
+        var draftFailed = false;
+        var draftTimer = 0;
 
         function setBusy(busy) {
             isBusy = busy;
-            var disabled = busy || photoProcessing;
-            publishBtn.disabled = disabled;
-            publishConfirm.disabled = disabled;
-            undoBtn.disabled = busy;
-            undoConfirm.disabled = busy;
-            deleteBtn.disabled = busy;
-            deleteConfirm.disabled = busy;
-            loadCurrentBtn.disabled = busy;
-            logoutBtn.disabled = busy;
-        }
-
-        function showLoginError(message) {
-            if (!message) {
-                loginError.hidden = true;
-                loginError.textContent = '';
-                return;
-            }
-            loginError.textContent = message;
-            loginError.hidden = false;
-        }
-
-        function showEditorError(message) {
-            if (!message) {
-                editorError.hidden = true;
-                editorError.textContent = '';
-                return;
-            }
-            editorError.textContent = message;
-            editorError.hidden = false;
-        }
-
-        function showEditorStatus(message, includeViewLink) {
-            clearElement(editorStatus);
-            if (!message) {
-                editorStatus.hidden = true;
-                return;
-            }
-            editorStatus.appendChild(document.createTextNode(message));
-            if (includeViewLink) {
-                editorStatus.appendChild(document.createTextNode(' '));
-                var link = document.createElement('a');
-                link.href = '../friday-recap/';
-                link.target = '_blank';
-                link.rel = 'noopener';
-                link.textContent = 'View the page';
-                editorStatus.appendChild(link);
-            }
-            editorStatus.hidden = false;
+            publishBtn.disabled = busy || photoProcessing;
+            byId('publish-confirm').disabled = busy || photoProcessing;
+            [undoBtn, deleteBtn, loadCurrentBtn, logoutBtn, byId('undo-confirm'), byId('delete-confirm')].forEach(function (el) {
+                el.disabled = busy;
+            });
         }
 
         function setFieldError(name, message) {
-            var f = fields[name];
-            if (!f) return;
-            if (message) {
-                f.err.textContent = message;
-                f.err.hidden = false;
-                f.input.setAttribute('aria-invalid', 'true');
-                f.input.setAttribute('aria-describedby', f.err.id + ' ' + f.hintId);
-            } else {
-                f.err.textContent = '';
-                f.err.hidden = true;
-                f.input.removeAttribute('aria-invalid');
-                f.input.setAttribute('aria-describedby', f.hintId);
-            }
+            ui.setFieldError(fields[name].input, fields[name].err, message);
         }
 
-        function clearAllFieldErrors() {
-            fieldOrder.forEach(function (name) {
-                setFieldError(name, '');
+        function showFieldErrors(errors) {
+            var first = null;
+            Object.keys(fields).forEach(function (name) {
+                setFieldError(name, errors[name] || '');
+                if (errors[name] && !first) first = fields[name].input;
             });
+            if (first) first.focus();
         }
 
-        function applyFieldErrors(errors) {
-            var firstInvalid = null;
-            fieldOrder.forEach(function (name) {
-                var msg = errors && errors[name] ? errors[name] : '';
-                setFieldError(name, msg);
-                if (msg && !firstInvalid) {
-                    firstInvalid = fields[name].input;
-                }
+        /* Form */
+        function getFormData() {
+            var data = { date: fields.date.input.value, photo: currentPhoto };
+            TEXTS.forEach(function (name) { data[name] = fields[name].input.value; });
+            return data;
+        }
+
+        function isFormEmpty() {
+            return !currentPhoto && TEXTS.every(function (name) { return !fields[name].input.value.trim(); });
+        }
+
+        function isOnWebsite() {
+            var typed = store.validate(getFormData()).recap;
+            return Boolean(website.current) && Object.keys(typed).every(function (name) {
+                return typed[name] === (website.current[name] || '');
             });
-            if (firstInvalid) {
-                firstInvalid.focus();
-            }
         }
 
         function updateCounter(name) {
             var f = fields[name];
-            if (!f || !f.counter) return;
-            var len = String(f.input.value || '').replace(/\r\n?/g, '\n').trim().length;
-            f.counter.textContent = len + ' / ' + f.limit;
-            var isOver = len > f.limit;
-            f.counter.classList.toggle('rcp-is-over', isOver);
-            if (isOver) {
-                setFieldError(name, 'Please keep this under ' + f.limit + ' characters.');
-            } else if (f.err.textContent.indexOf('Please keep this under') === 0) {
+            var length = f.input.value.replace(/\r\n?/g, '\n').trim().length;
+            var tooLong = length > f.limit;
+            f.counter.textContent = length + ' / ' + f.limit;
+            f.counter.classList.toggle('is-over', tooLong);
+            if (tooLong) setFieldError(name, 'Please keep this under ' + f.limit + ' characters.');
+            else if (f.err.textContent.indexOf('Please keep this under') === 0) setFieldError(name, '');
+            if (name === 'topic') topicOk.hidden = !length || tooLong;
+        }
+
+        function updateForm() {
+            TEXTS.forEach(updateCounter);
+            var friday = store.lastFriday(), date = fields.date.input.value;
+            lastFridayBtn.setAttribute('aria-pressed', String(date === friday));
+            pickDateBtn.setAttribute('aria-pressed', String(Boolean(date) && date !== friday));
+            photoThumbBox.hidden = !currentPhoto;
+            if (currentPhoto) photoThumbImg.src = currentPhoto;
+            else photoThumbImg.removeAttribute('src');
+            photoDropText.textContent = photoProcessing ? 'Preparing photo\u2026' : PHOTO_PROMPT;
+            window.renderRecap(byId('preview-container'), getFormData(), { isPreview: true });
+            updateDraftBar();
+        }
+
+        /* Puts a recap, a draft or (with {}) nothing into the form. */
+        function fillForm(data) {
+            photoOpId += 1;
+            photoProcessing = false;
+            ui.setValue(fields.date.input, data.date || store.lastFriday());
+            TEXTS.forEach(function (name) { fields[name].input.value = data[name] || ''; });
+            fields.photo.input.value = '';
+            currentPhoto = SAFE_PHOTO_RE.test(data.photo) ? data.photo : '';
+            consent.checked = Boolean(currentPhoto && data.consent);
+            showFieldErrors({});
+            setBusy(isBusy);
+            updateForm();
+        }
+
+        /* Drafts are kept in this browser only. */
+        function readDraft() {
+            try {
+                var draft = JSON.parse(store.draftStorage().getItem(DRAFT));
+                return draft && typeof draft === 'object' && draft.savedAt ? draft : null;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function dropDraft() {
+            clearTimeout(draftTimer);
+            hasUnsavedText = false;
+            draftSavedAt = 0;
+            draftFailed = false;
+            try { store.draftStorage().removeItem(DRAFT); } catch (e) { /* nothing stored */ }
+        }
+
+        function saveDraft() {
+            clearTimeout(draftTimer);
+            if (isFormEmpty() || isOnWebsite()) {
+                dropDraft();
+            } else {
+                var draft = Object.assign(getFormData(), { consent: consent.checked, savedAt: Date.now() });
+                try {
+                    store.draftStorage().setItem(DRAFT, JSON.stringify(draft));
+                    draftSavedAt = draft.savedAt;
+                    draftFailed = false;
+                    hasUnsavedText = false;
+                } catch (e) {
+                    draftSavedAt = 0;
+                    draftFailed = true;
+                }
+            }
+            updateDraftBar();
+        }
+
+        function edited() {
+            hasUnsavedText = true;
+            draftSavedAt = 0;
+            clearTimeout(draftTimer);
+            draftTimer = setTimeout(saveDraft, AUTOSAVE_MS);
+            updateForm();
+        }
+
+        function ago(time) {
+            var seconds = Math.round((Date.now() - time) / 1000);
+            function text(count, unit) { return count + ' ' + unit + (count === 1 ? '' : 's') + ' ago'; }
+            if (seconds < 5) return 'just now';
+            if (seconds < 60) return text(seconds, 'second');
+            if (seconds < 3600) return text(Math.floor(seconds / 60), 'minute');
+            if (seconds < 86400) return text(Math.floor(seconds / 3600), 'hour');
+            return text(Math.floor(seconds / 86400), 'day');
+        }
+
+        function updateDraftBar() {
+            var empty = isFormEmpty(), online = !empty && isOnWebsite(), isDraft = !empty && !online;
+            draftDot.className = 'ed-dot ' + (isDraft ? 'is-gold' : online ? 'is-green' : 'is-grey');
+            draftText.textContent = empty ? 'Nothing written yet'
+                : online ? 'This is on the website now'
+                : draftSavedAt ? 'Draft \u00B7 saved ' + ago(draftSavedAt)
+                : draftFailed ? 'Draft \u00B7 could not be saved in this browser' : 'Draft \u00B7 not saved yet';
+            draftBadge.hidden = !isDraft;
+            draftSaveBtn.disabled = !isDraft;
+            draftDiscardBtn.hidden = !isDraft;
+        }
+        setInterval(updateDraftBar, 5000);
+        window.addEventListener('pagehide', function () {
+            if (!editorView.hidden && hasUnsavedText) saveDraft();
+        });
+
+        draftSaveBtn.addEventListener('click', function () {
+            saveDraft();
+            ui.toast(statusEl, draftFailed ? 'The draft could not be saved in this browser.' : 'Draft saved on this device. Visitors do not see it yet.');
+        });
+
+        draftDiscardBtn.addEventListener('click', function () {
+            var before = Object.assign(getFormData(), { consent: consent.checked });
+            fillForm({});
+            dropDraft();
+            fields.topic.input.focus();
+            ui.toast(statusEl, 'Draft discarded.', { action: { text: 'Undo', run: function () {
+                fillForm(before);
+                saveDraft();
+            } } });
+        });
+
+        TEXTS.forEach(function (name) {
+            fields[name].input.addEventListener('input', function () {
                 setFieldError(name, '');
+                edited();
+            });
+        });
+        ['input', 'change'].forEach(function (type) {
+            fields.date.input.addEventListener(type, function () {
+                setFieldError('date', '');
+                edited();
+            });
+        });
+        lastFridayBtn.addEventListener('click', function () {
+            ui.setValue(fields.date.input, store.lastFriday());
+            setFieldError('date', '');
+            edited();
+        });
+        pickDateBtn.addEventListener('click', function () { ui.openPicker(fields.date.input); });
+
+        /* Photo: made smaller in the browser, which also removes the location data */
+        function takePhoto(file) {
+            photoOpId += 1;
+            var myOp = photoOpId;
+            setFieldError('photo', '');
+            fields.photo.input.value = '';
+            if (file.size > MAX_FILE_BYTES) {
+                setFieldError('photo', 'This photo is larger than 25 MB. Please choose a smaller one.');
+                return;
             }
-        }
-
-        function updateAllCounters() {
-            ['topic', 'passage', 'summary', 'verse'].forEach(updateCounter);
-        }
-
-        function updatePhotoUI() {
-            if (currentPhoto) {
-                photoThumbImg.src = currentPhoto;
-                photoThumbCaption.textContent = 'Photo ready (location data removed).';
-                photoThumbBox.hidden = false;
-            } else {
-                photoThumbImg.removeAttribute('src');
-                photoThumbBox.hidden = true;
+            if (file.type && !ALLOWED_TYPES.test(file.type)) {
+                setFieldError('photo', 'Please choose a JPG, PNG or WebP photo.');
+                return;
             }
+            photoProcessing = true;
+            setBusy(isBusy);
+            updateForm();
+            processPhotoFile(file).then(function (dataUrl) {
+                if (myOp !== photoOpId) return;
+                currentPhoto = dataUrl;
+                consent.checked = false;
+            }).catch(function () {
+                if (myOp !== photoOpId) return;
+                setFieldError('photo', 'This photo could not be read. Please choose a different JPG, PNG or WebP photo.');
+            }).finally(function () {
+                if (myOp !== photoOpId) return;
+                photoProcessing = false;
+                setBusy(isBusy);
+                edited();
+            });
         }
 
-        function getFormData() {
-            return {
-                date: fields.date.input.value,
-                topic: fields.topic.input.value,
-                passage: fields.passage.input.value,
-                summary: fields.summary.input.value,
-                verse: fields.verse.input.value,
-                photo: currentPhoto
-            };
-        }
-
-        function isFormEmpty() {
-            return (
-                !fields.topic.input.value.trim() &&
-                !fields.passage.input.value.trim() &&
-                !fields.summary.input.value.trim() &&
-                !fields.verse.input.value.trim() &&
-                !currentPhoto
-            );
-        }
-
-        function updatePreview() {
-            if (typeof window.renderRecap === 'function') {
-                window.renderRecap(previewContainer, getFormData(), { isPreview: true });
-            }
-        }
-
-        function resetFormForNewRecap() {
+        fields.photo.input.addEventListener('change', function () {
+            if (fields.photo.input.files[0]) takePhoto(fields.photo.input.files[0]);
+        });
+        photoDrop.addEventListener('dragover', function () { photoDrop.classList.add('is-over'); });
+        ['dragleave', 'drop'].forEach(function (type) {
+            photoDrop.addEventListener(type, function () { photoDrop.classList.remove('is-over'); });
+        });
+        photoDrop.addEventListener('drop', function (e) {
+            if (e.dataTransfer.files[0]) takePhoto(e.dataTransfer.files[0]);
+        });
+        /* A photo dropped beside the box must not replace the page. */
+        ['dragover', 'drop'].forEach(function (type) {
+            document.addEventListener(type, function (e) {
+                if (Array.from(e.dataTransfer.types).indexOf('Files') !== -1) e.preventDefault();
+            });
+        });
+        byId('photo-remove').addEventListener('click', function () {
             photoOpId += 1;
             photoProcessing = false;
-            fields.date.input.value = store.lastFriday();
-            fields.topic.input.value = '';
-            fields.passage.input.value = '';
-            fields.summary.input.value = '';
-            fields.verse.input.value = '';
-            fields.photo.input.value = '';
             currentPhoto = '';
-            clearAllFieldErrors();
-            updateAllCounters();
-            updatePhotoUI();
+            consent.checked = false;
+            setFieldError('photo', '');
             setBusy(isBusy);
-            updatePreview();
+            edited();
+            fields.photo.input.focus();
+        });
+        consent.addEventListener('change', function () {
+            ui.setFieldError(consent, fields.photo.err, '');
+            edited();
+        });
+
+        /* "On the website now" */
+        function publishedOn(recap) {
+            var time = new Date(recap.publishedAt);
+            return isNaN(time) ? '\u00B7 ' + ui.dayAndDate(recap.date) : '\u00B7 published ' + ui.shortDate(window.EventStore.today(time));
         }
 
-        function populateFormFromRecap(recap) {
-            if (!recap) return;
-            photoOpId += 1;
-            photoProcessing = false;
-            fields.date.input.value = recap.date || store.lastFriday();
-            fields.topic.input.value = recap.topic || '';
-            fields.passage.input.value = recap.passage || '';
-            fields.summary.input.value = recap.summary || '';
-            fields.verse.input.value = recap.verse || '';
-            fields.photo.input.value = '';
-            currentPhoto = typeof recap.photo === 'string' && SAFE_PHOTO_RE.test(recap.photo) ? recap.photo : '';
-            clearAllFieldErrors();
-            updateAllCounters();
-            updatePhotoUI();
-            setBusy(isBusy);
-            updatePreview();
+        function showWebsite(state) {
+            website = state;
+            var current = state.current, previous = state.previous;
+            byId('live-current-topic').textContent = current ? current.topic : 'No recap published yet.';
+            byId('live-current-date').textContent = current ? publishedOn(current) : '';
+            [loadCurrentBtn, deleteBtn, byId('live-view')].forEach(function (el) { el.hidden = !current; });
+            byId('live-prev-topic').textContent = previous ? previous.topic : '';
+            byId('live-prev-date').textContent = previous ? '\u00B7 ' + ui.shortDate(previous.date) : '';
+            byId('live-prev-item').hidden = !previous;
+            undoBtn.hidden = !previous;
+            updateDraftBar();
+            document.dispatchEvent(new CustomEvent('byu-state', { detail: { part: 'recap', value: current } }));
         }
 
-        function renderLivePanel(state) {
-            lastKnownState = state || { current: null, previous: null };
-            var cur = lastKnownState.current;
-            var prev = lastKnownState.previous;
-
-            if (cur && (cur.topic || cur.date)) {
-                liveCurrentTopic.textContent = cur.topic || 'Untitled recap';
-                liveCurrentDate.textContent = formatDateWords(cur.date) || cur.date || '';
-                loadCurrentBtn.hidden = false;
-                deleteWrap.hidden = false;
-            } else {
-                liveCurrentTopic.textContent = 'No recap published yet.';
-                liveCurrentDate.textContent = '';
-                loadCurrentBtn.hidden = true;
-                deleteWrap.hidden = true;
-            }
-
-            if (prev && (prev.topic || prev.date)) {
-                livePrevTopic.textContent = prev.topic || 'Untitled recap';
-                livePrevDate.textContent = formatDateWords(prev.date) || prev.date || '';
-                livePrevItem.hidden = false;
-                undoWrap.hidden = false;
-                undoBtn.hidden = false;
-            } else {
-                livePrevTopic.textContent = '';
-                livePrevDate.textContent = '';
-                livePrevItem.hidden = true;
-                undoWrap.hidden = true;
-                undoBtn.hidden = true;
-            }
+        function refreshState() {
+            return store.getState().then(showWebsite);
         }
 
+        /* Login and logout */
         function showLoginView(message) {
+            clearTimeout(draftTimer);
+            dialogs.forEach(ui.closeDialog);
+            ui.showAlert(errorEl, '');
+            ui.toast(statusEl, '');
             editorView.hidden = true;
             loginView.hidden = false;
-            showLoginError(message || '');
+            ui.showAlert(loginError, message);
         }
 
         function handleSessionLoss() {
+            if (editorView.hidden) return;      /* already logged out while something was loading */
             preserveDraftOnRelogin = true;
             window.LoginLog.lost();
-            closeDialog(publishDialog);
-            closeDialog(undoDialog);
-            closeDialog(deleteDialog);
-            closeDialog(loadDialog);
-            showEditorError('');
-            showEditorStatus('');
             showLoginView('Your key no longer works. Please log in again; what you typed is still here.');
             (loginName.value.trim() ? loginId : loginName).focus();
         }
 
-        /* The calendar part noticed that the key stopped working. */
+        /* The other pages noticed that the key stopped working. */
         document.addEventListener('byu-login-lost', handleSessionLoss);
 
-        function visibleNote(state) {
-            return state.live
-                ? 'Visitors see the change now.'
-                : 'It can take up to 5 minutes until visitors see the change.';
-        }
-
-        function isSessionError(err) {
-            return Boolean(err && err.code === 'login');
-        }
-
-        function refreshState() {
-            return store.getState().then(function (state) {
-                renderLivePanel(state);
-                return state;
-            });
-        }
-
         function openEditor(name, continued) {
-            userName.textContent = name;
+            byId('user-name').textContent = name;
+            byId('user-initial').textContent = (Array.from(name)[0] || '').toUpperCase();
             logNote.hidden = true;
             window.LoginLog.start(name, continued).catch(function () { logNote.hidden = false; });
-            enterEditor();
+
+            ui.showAlert(loginError, '');
+            ui.showAlert(errorEl, '');
+            loginView.hidden = true;
+            editorView.hidden = false;
+            document.dispatchEvent(new CustomEvent('byu-login', { detail: { keepDraft: preserveDraftOnRelogin } }));
+
+            var keepsTyped = preserveDraftOnRelogin && !isFormEmpty();
+            preserveDraftOnRelogin = false;
+            if (keepsTyped) {
+                saveDraft();
+                updateForm();
+            } else {
+                var draft = readDraft();
+                fillForm(draft || {});
+                hasUnsavedText = false;
+                draftSavedAt = draft ? draft.savedAt : 0;
+                updateDraftBar();
+            }
+
+            refreshState().catch(function (err) {
+                if (err.code === 'login') handleSessionLoss();
+                else {
+                    document.dispatchEvent(new CustomEvent('byu-state', { detail: { part: 'recap', failed: true } }));
+                    ui.showAlert(errorEl, err.message || 'Could not load the current recap.');
+                }
+            });
         }
 
         /* Logging out in one tab logs out the others; what was typed there is kept. */
@@ -498,50 +484,31 @@
             window.LoginLog.end().catch(function () {});
             store.signOut();
             preserveDraftOnRelogin = true;
-            [publishDialog, undoDialog, deleteDialog, loadDialog].forEach(closeDialog);
-            showEditorError('');
-            showEditorStatus('');
             showLoginView('You logged out in another tab. What you typed here is still here after you log in again.');
         }
         window.addEventListener('storage', followLogout);
         window.addEventListener('pageshow', followLogout);
 
-        function enterEditor() {
-            showLoginError('');
-            showEditorError('');
-            loginView.hidden = true;
-            editorView.hidden = false;
-            document.dispatchEvent(new CustomEvent('byu-login', { detail: { keepDraft: preserveDraftOnRelogin } }));
-
-            if (preserveDraftOnRelogin) {
-                preserveDraftOnRelogin = false;
-                updateAllCounters();
-                updatePhotoUI();
-                updatePreview();
-            } else {
-                showEditorStatus('');
-                resetFormForNewRecap();
-            }
-
-            refreshState().catch(function (err) {
-                if (isSessionError(err)) {
-                    handleSessionLoss();
-                    return;
-                }
-                showEditorError(err && err.message ? err.message : 'Could not load the current recap.');
-            });
-        }
+        logoutBtn.addEventListener('click', function () {
+            if (isBusy) return;
+            if (hasUnsavedText) saveDraft();
+            window.LoginLog.end().catch(function () {});
+            store.signOut();
+            preserveDraftOnRelogin = false;
+            loginName.value = '';
+            byId('user-name').textContent = '';
+            byId('user-initial').textContent = '';
+            fillForm({});
+            ui.show('overview');
+            showLoginView('');
+        });
 
         /* Eye buttons: show or hide what was typed */
-        var eyeButtons = loginForm.querySelectorAll('.rcp-eye');
+        var eyeButtons = loginForm.querySelectorAll('.ed-eye');
 
         function showSecret(button, show) {
-            document.getElementById(button.dataset.shows).type = show ? 'text' : 'password';
+            byId(button.dataset.shows).type = show ? 'text' : 'password';
             button.setAttribute('aria-pressed', show ? 'true' : 'false');
-        }
-
-        function hideSecrets() {
-            eyeButtons.forEach(function (button) { showSecret(button, false); });
         }
 
         eyeButtons.forEach(function (button) {
@@ -552,27 +519,26 @@
             });
         });
 
-        /* Login form submit */
         loginForm.addEventListener('submit', function (e) {
             e.preventDefault();
-            hideSecrets();
-            showLoginError('');
+            eyeButtons.forEach(function (button) { showSecret(button, false); });
+            ui.showAlert(loginError, '');
             var name = loginName.value.trim().replace(/\s+/g, ' ');
             if (!name) {
-                showLoginError('Please enter your name.');
+                ui.showAlert(loginError, 'Please enter your name.');
                 loginName.focus();
                 return;
             }
             loginBtn.disabled = true;
-            store.signIn(loginId.value, loginKey.value, name)
+            store.signIn(loginId.value, loginKey.value, name, loginKeep.checked)
                 .then(function () {
                     loginId.value = '';
                     loginKey.value = '';
                     openEditor(name, false);
                 })
                 .catch(function (err) {
-                    showLoginError(err && err.message ? err.message : 'Could not log in.');
-                    var code = err && err.code;
+                    ui.showAlert(loginError, err.message || 'Could not log in.');
+                    var code = err.code;
                     if (code === 'id' || code === 'empty-id') loginId.select();
                     if (code === 'empty-key') loginKey.focus();
                     if (code !== 'empty-id' && code !== 'empty-key') window.LoginLog.failed(name, code, loginKey.value);
@@ -582,302 +548,117 @@
                 });
         });
 
-        /* Logout */
-        logoutBtn.addEventListener('click', function () {
+        /* Changes the website: publish, delete, restore. */
+        function change(action, done, failed, trigger, undoable) {
             if (isBusy) return;
             setBusy(true);
-            window.LoginLog.end().catch(function () {});
-            store.signOut()
-                .then(function () {
-                    preserveDraftOnRelogin = false;
-                    loginName.value = '';
-                    userName.textContent = '';
-                    resetFormForNewRecap();
-                    showEditorError('');
-                    showEditorStatus('');
-                    showLoginView('');
-                })
-                .catch(function (err) {
-                    showEditorError(err && err.message ? err.message : 'Could not log out.');
-                })
-                .finally(function () {
-                    setBusy(false);
-                });
-        });
-
-        /* Live input updates */
-        ['topic', 'passage', 'summary', 'verse'].forEach(function (name) {
-            fields[name].input.addEventListener('input', function () {
-                if (fields[name].err.textContent && fields[name].err.textContent.indexOf('Please keep this under') !== 0) {
-                    setFieldError(name, '');
+            ui.showAlert(errorEl, '');
+            ui.toast(statusEl, 'Saving\u2026', { busy: true });
+            action().then(function (state) {
+                showWebsite(state);
+                if (isOnWebsite()) dropDraft();
+                updateDraftBar();
+                ui.toast(statusEl, done + (state.live ? ' Visitors see the change now.' : ' It can take up to 5 minutes until visitors see the change.'),
+                    undoable ? { action: { text: 'Undo', run: restorePrevious } } : null);
+            }).catch(function (err) {
+                if (err.code === 'login') {
+                    handleSessionLoss();
+                    return;
                 }
-                updateCounter(name);
-                updatePreview();
+                ui.toast(statusEl, '');
+                if (err.fields) showFieldErrors(err.fields);
+                ui.showAlert(errorEl, err.message || failed);
+                if (err.code === 'conflict') refreshState().catch(function () {});
+            }).finally(function () {
+                setBusy(false);
+                ui.keepFocus(trigger);
             });
-        });
-
-        fields.date.input.addEventListener('input', function () {
-            setFieldError('date', '');
-            updatePreview();
-        });
-        fields.date.input.addEventListener('change', function () {
-            setFieldError('date', '');
-            updatePreview();
-        });
-
-        /* Photo upload & compression with stale-decode guard */
-        fields.photo.input.addEventListener('change', function () {
-            var file = fields.photo.input.files && fields.photo.input.files[0];
-            if (!file) return;
-
-            photoOpId += 1;
-            var myOp = photoOpId;
-            setFieldError('photo', '');
-
-            if (file.size > MAX_FILE_BYTES) {
-                fields.photo.input.value = '';
-                setFieldError('photo', 'This photo is larger than 25 MB. Please choose a smaller image.');
-                return;
-            }
-
-            if (file.type && !ALLOWED_TYPES.test(file.type)) {
-                fields.photo.input.value = '';
-                setFieldError('photo', 'Please choose a JPEG, PNG or WebP image.');
-                return;
-            }
-
-            photoProcessing = true;
-            setBusy(isBusy);
-            photoThumbCaption.textContent = 'Preparing photo\u2026';
-
-            processPhotoFile(file)
-                .then(function (dataUrl) {
-                    if (myOp !== photoOpId) return;
-                    photoProcessing = false;
-                    currentPhoto = dataUrl;
-                    setFieldError('photo', '');
-                    updatePhotoUI();
-                    updatePreview();
-                    setBusy(isBusy);
-                })
-                .catch(function () {
-                    if (myOp !== photoOpId) return;
-                    photoProcessing = false;
-                    fields.photo.input.value = '';
-                    setFieldError('photo', 'This photo could not be read. Please choose a different JPEG, PNG or WebP image.');
-                    updatePhotoUI();
-                    setBusy(isBusy);
-                });
-        });
-
-        photoRemoveBtn.addEventListener('click', function () {
-            photoOpId += 1;
-            photoProcessing = false;
-            currentPhoto = '';
-            fields.photo.input.value = '';
-            setFieldError('photo', '');
-            updatePhotoUI();
-            updatePreview();
-            setBusy(isBusy);
-            fields.photo.input.focus();
-        });
-
-        /* Load current recap into form */
-        function loadCurrentRecapIntoForm() {
-            if (isBusy) return;
-            setBusy(true);
-            showEditorError('');
-            store.getState()
-                .then(function (state) {
-                    renderLivePanel(state);
-                    if (state && state.current) {
-                        populateFormFromRecap(state.current);
-                        showEditorStatus('Loaded the current recap into the form.', false);
-                        fields.topic.input.focus();
-                    } else {
-                        showEditorError('There is no published recap to edit yet.');
-                    }
-                })
-                .catch(function (err) {
-                    if (isSessionError(err)) {
-                        handleSessionLoss();
-                        return;
-                    }
-                    showEditorError(err && err.message ? err.message : 'Could not load the current recap.');
-                })
-                .finally(function () {
-                    setBusy(false);
-                });
         }
 
-        loadCurrentBtn.addEventListener('click', function () {
-            if (isBusy) return;
-            if (isFormEmpty()) {
-                loadCurrentRecapIntoForm();
-            } else {
-                openDialog(loadDialog);
-            }
-        });
+        function restorePrevious() {
+            change(store.undo, 'Restored the previous recap.', 'Could not restore the previous recap.', undoBtn);
+        }
 
-        loadCancel.addEventListener('click', function () {
-            closeDialog(loadDialog);
-            loadCurrentBtn.focus();
-        });
+        /* Buttons of a dialog: Cancel returns to the button that opened it. */
+        function setupDialog(dialog, name, opener, confirmed) {
+            byId(name + '-cancel').addEventListener('click', function () {
+                ui.closeDialog(dialog);
+                opener.focus();
+            });
+            byId(name + '-confirm').addEventListener('click', function () {
+                ui.closeDialog(dialog);
+                confirmed();
+            });
+        }
 
-        loadConfirm.addEventListener('click', function () {
-            closeDialog(loadDialog);
-            loadCurrentRecapIntoForm();
-        });
-
-        /* Form submit -> validate -> open publish confirmation dialog */
         recapForm.addEventListener('submit', function (e) {
             e.preventDefault();
             if (isBusy) return;
-
             if (photoProcessing) {
-                setFieldError('photo', 'Please wait a moment while the photo finishes preparing.');
-                fields.photo.input.focus();
+                setFieldError('photo', 'Please wait a moment until the photo is ready.');
                 return;
             }
-
-            showEditorError('');
-            var checked = store.validate(getFormData());
-            if (Object.keys(checked.errors).length > 0) {
-                applyFieldErrors(checked.errors);
+            ui.showAlert(errorEl, '');
+            var errors = store.validate(getFormData()).errors;
+            showFieldErrors(errors);
+            if (Object.keys(errors).length) return;
+            if (currentPhoto && !consent.checked) {
+                ui.setFieldError(consent, fields.photo.err, 'Please confirm that everyone in this photo agreed, or remove the photo.');
+                consent.focus();
                 return;
             }
-
-            clearAllFieldErrors();
-            openDialog(publishDialog);
+            ui.openDialog(publishDialog);
         });
 
-        publishCancel.addEventListener('click', function () {
-            closeDialog(publishDialog);
-            publishBtn.focus();
+        setupDialog(publishDialog, 'publish', publishBtn, function () {
+            change(function () { return store.publish(getFormData()); }, 'Published.', 'Could not publish the recap.', publishBtn);
         });
 
-        publishConfirm.addEventListener('click', function () {
-            if (isBusy) return;
-            closeDialog(publishDialog);
-            setBusy(true);
-            showEditorError('');
-            showEditorStatus('Saving\u2026');
-
-            store.publish(getFormData())
-                .then(function (state) {
-                    renderLivePanel(state);
-                    showEditorStatus('Published. ' + visibleNote(state), true);
-                    editorStatus.focus();
-                })
-                .catch(function (err) {
-                    if (isSessionError(err)) {
-                        handleSessionLoss();
-                        return;
-                    }
-                    if (err && err.fields) {
-                        applyFieldErrors(err.fields);
-                    }
-                    showEditorStatus('');
-                    showEditorError(err && err.message ? err.message : 'Could not publish the recap.');
-                    if (err && err.code === 'conflict') refreshState().catch(function () {});
-                })
-                .finally(function () {
-                    setBusy(false);
-                });
-        });
-
-        /* Undo previous recap */
         undoBtn.addEventListener('click', function () {
-            if (isBusy || !lastKnownState.previous) return;
-            var prev = lastKnownState.previous;
-            var label = prev.topic ? '\u201C' + prev.topic + '\u201D' : 'the previous recap';
-            var dateText = formatDateWords(prev.date);
-            undoDialogText.textContent = dateText
-                ? 'This will replace the current recap with ' + label + ' (' + dateText + ').'
-                : 'This will replace the current recap with ' + label + '.';
-            openDialog(undoDialog);
+            var previous = website.previous;
+            if (isBusy || !previous) return;
+            byId('undo-dialog-text').textContent = 'Visitors will see \u201C' + previous.topic + '\u201D (' + ui.dayAndDate(previous.date) + ')' +
+                (website.current ? ' instead of \u201C' + website.current.topic + '\u201D.' : ' again.');
+            ui.openDialog(undoDialog);
         });
+        setupDialog(undoDialog, 'undo', undoBtn, restorePrevious);
 
-        undoCancel.addEventListener('click', function () {
-            closeDialog(undoDialog);
-            undoBtn.focus();
-        });
-
-        undoConfirm.addEventListener('click', function () {
-            if (isBusy) return;
-            closeDialog(undoDialog);
-            setBusy(true);
-            showEditorError('');
-            showEditorStatus('Saving\u2026');
-
-            store.undo()
-                .then(function (state) {
-                    renderLivePanel(state);
-                    showEditorStatus('Restored the previous recap. ' + visibleNote(state), true);
-                    editorStatus.focus();
-                })
-                .catch(function (err) {
-                    if (isSessionError(err)) {
-                        handleSessionLoss();
-                        return;
-                    }
-                    showEditorStatus('');
-                    showEditorError(err && err.message ? err.message : 'Could not restore the previous recap.');
-                    if (err && err.code === 'conflict') refreshState().catch(function () {});
-                })
-                .finally(function () {
-                    setBusy(false);
-                });
-        });
-
-        /* Delete the published recap */
         deleteBtn.addEventListener('click', function () {
-            if (isBusy) return;
-            openDialog(deleteDialog);
+            if (!isBusy) ui.openDialog(deleteDialog);
+        });
+        setupDialog(deleteDialog, 'delete', deleteBtn, function () {
+            change(store.remove, 'Deleted.', 'Could not delete the recap.', undoBtn, true);
         });
 
-        deleteCancel.addEventListener('click', function () {
-            closeDialog(deleteDialog);
-            deleteBtn.focus();
-        });
-
-        deleteConfirm.addEventListener('click', function () {
+        /* Edit the recap that is on the website */
+        function editPublished() {
             if (isBusy) return;
-            closeDialog(deleteDialog);
             setBusy(true);
-            showEditorError('');
-            showEditorStatus('Saving\u2026');
-
-            store.remove()
-                .then(function (state) {
-                    renderLivePanel(state);
-                    showEditorStatus('Deleted. ' + visibleNote(state), true);
-                    editorStatus.focus();
-                })
-                .catch(function (err) {
-                    if (isSessionError(err)) {
-                        handleSessionLoss();
-                        return;
-                    }
-                    showEditorStatus('');
-                    showEditorError(err && err.message ? err.message : 'Could not delete the recap.');
-                    if (err && err.code === 'conflict') refreshState().catch(function () {});
-                })
-                .finally(function () {
-                    setBusy(false);
-                });
-        });
-
-        /* Allow clicking the dialog backdrop to close */
-        [publishDialog, undoDialog, deleteDialog, loadDialog].forEach(function (dlg) {
-            dlg.addEventListener('click', function (e) {
-                if (e.target === dlg) {
-                    closeDialog(dlg);
+            ui.showAlert(errorEl, '');
+            refreshState().then(function () {
+                if (!website.current) {
+                    ui.showAlert(errorEl, 'There is no published recap to edit.');
+                    return;
                 }
+                fillForm(website.current);
+                dropDraft();
+                updateDraftBar();
+                fields.topic.input.focus();
+            }).catch(function (err) {
+                if (err.code === 'login') handleSessionLoss();
+                else ui.showAlert(errorEl, err.message || 'Could not load the current recap.');
+            }).finally(function () {
+                setBusy(false);
             });
+        }
+        loadCurrentBtn.addEventListener('click', function () {
+            if (isBusy) return;
+            if (isFormEmpty() || isOnWebsite()) editPublished();
+            else ui.openDialog(loadDialog);
         });
+        setupDialog(loadDialog, 'load', loadCurrentBtn, editPublished);
 
-        /* A remembered login continues once the calendar part is ready too. */
+        /* A remembered login continues once the other pages are ready too. */
         setTimeout(function () {
             var name = store.resume();
             if (name === null) showLoginView('');

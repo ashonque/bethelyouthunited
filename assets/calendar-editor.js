@@ -1,780 +1,434 @@
-/* Calendar Editor controller.
+/* "Calendar" page of the editor: event form, month and list of events.
  *
- * Manages the Recap / Calendar / Weekly tab bar and the Calendar editor panel.
- * Talks exclusively to window.EventStore and renders visitor preview via window.ByuCalendar.
- * All dynamic data uses textContent / .value only. No inline styles.
+ * Talks to window.EventStore only. All dynamic data uses textContent / .value only. No inline styles.
  */
 (function () {
     'use strict';
 
-    var SVG_NS = 'http://www.w3.org/2000/svg';
+    var TYPES = ['bible', 'prayer', 'special'];
+    var monthFmt = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', month: 'long', year: 'numeric' });
+    var dayFmt = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' });
 
-    var shortDateFmt = new Intl.DateTimeFormat('en-GB', {
-        timeZone: 'UTC',
-        weekday: 'short',
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric'
-    });
+    function byId(id) { return document.getElementById(id); }
 
-    function clearElement(el) {
-        while (el.firstChild) {
-            el.removeChild(el.firstChild);
-        }
-    }
+    function init() {
+        var store = window.EventStore, ui = window.EditorShell;
+        if (!store || !ui) return;
 
-    function parseIso(iso) {
-        if (typeof iso !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
-        var d = new Date(iso + 'T00:00:00Z');
-        if (isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== iso) return null;
-        return d;
-    }
+        var form = byId('event-form');
+        var saveBtn = byId('event-save');
+        var clearBtn = byId('event-cancel');
+        var undoBtn = byId('event-undo');
+        var listEl = byId('event-list');
+        var searchEl = byId('event-search');
+        var statusEl = byId('cal-status');
+        var errorEl = byId('cal-error');
+        var multiDay = byId('ev-multi');
+        var allDay = byId('ev-allday');
+        var deleteDialog = byId('event-delete-dialog');
 
-    function getShortParts(iso) {
-        var d = parseIso(iso);
-        if (!d) return null;
-        var map = {};
-        shortDateFmt.formatToParts(d).forEach(function (p) {
-            if (p.type !== 'literal') map[p.type] = p.value;
+        var fields = {};
+        [['title', 'title'], ['date', 'date'], ['endDate', 'end-date'], ['start', 'start'], ['end', 'end'], ['place', 'place'], ['details', 'details']].forEach(function (f) {
+            fields[f[0]] = { input: byId('ev-' + f[1]), err: byId('err-ev-' + f[1]), counter: byId('count-ev-' + f[1]), limit: store.limits[f[0]] };
         });
-        return map;
-    }
-
-    function formatRowDate(ev) {
-        var s = getShortParts(ev.date);
-        if (!s) return ev.date || '';
-        var startStr = s.weekday + ' ' + s.day + ' ' + s.month + ' ' + s.year;
-        if (ev.endDate && ev.endDate > ev.date) {
-            var e = getShortParts(ev.endDate);
-            if (e) {
-                if (s.year === e.year) {
-                    return s.weekday + ' ' + s.day + ' ' + s.month + ' \u2013 ' + e.weekday + ' ' + e.day + ' ' + e.month + ' ' + e.year;
-                }
-                return startStr + ' \u2013 ' + e.weekday + ' ' + e.day + ' ' + e.month + ' ' + e.year;
-            }
-        }
-        return startStr;
-    }
-
-    function formatTimeText(ev) {
-        if (ev.start && ev.end) return ev.start + ' \u2013 ' + ev.end;
-        if (ev.start) return ev.start;
-        return 'All day';
-    }
-
-    function openDialog(dialog) {
-        if (!dialog) return;
-        if (typeof dialog.showModal === 'function') {
-            if (!dialog.open) dialog.showModal();
-        } else {
-            dialog.setAttribute('open', '');
-        }
-    }
-
-    function closeDialog(dialog) {
-        if (!dialog) return;
-        if (typeof dialog.close === 'function') {
-            if (dialog.open) dialog.close();
-        } else {
-            dialog.removeAttribute('open');
-        }
-    }
-
-    function createChevronIcon() {
-        var svg = document.createElementNS(SVG_NS, 'svg');
-        svg.setAttribute('class', 'cal-past-chevron');
-        svg.setAttribute('viewBox', '0 0 24 24');
-        svg.setAttribute('fill', 'none');
-        svg.setAttribute('stroke', 'currentColor');
-        svg.setAttribute('stroke-width', '2');
-        svg.setAttribute('stroke-linecap', 'round');
-        svg.setAttribute('stroke-linejoin', 'round');
-        svg.setAttribute('aria-hidden', 'true');
-        svg.setAttribute('focusable', 'false');
-        var path = document.createElementNS(SVG_NS, 'path');
-        path.setAttribute('d', 'M9 6l6 6-6 6');
-        svg.appendChild(path);
-        return svg;
-    }
-
-    function initCalendarEditor() {
-        var store = window.EventStore;
-        var calLib = window.ByuCalendar;
-        var panelCalendar = document.getElementById('panel-calendar');
-        if (!store || !calLib || !panelCalendar) return;
-
-        var limits = store.limits || { title: 80, place: 100, details: 500 };
-
-        /* Tabs */
-        var tabRecap = document.getElementById('tab-recap');
-        var tabCalendar = document.getElementById('tab-calendar');
-        var panelRecap = document.getElementById('panel-recap');
-        var tabList = tabRecap ? tabRecap.parentElement : null;
-        var tabs = [tabRecap, tabCalendar, document.getElementById('tab-weekly')];
-        var panels = [panelRecap, panelCalendar, document.getElementById('panel-weekly')];
-
-        /* Banners */
-        var calStatus = document.getElementById('cal-status');
-        var calError = document.getElementById('cal-error');
-
-        /* Form */
-        var form = document.getElementById('event-form');
-        var formTitle = document.getElementById('event-form-title');
-        var saveBtn = document.getElementById('event-save');
-        var cancelBtn = document.getElementById('event-cancel');
-
-        var fields = {
-            title: {
-                input: document.getElementById('ev-title'),
-                err: document.getElementById('err-ev-title'),
-                hintId: 'hint-ev-title',
-                counter: document.getElementById('count-ev-title'),
-                limit: limits.title
-            },
-            type: {
-                input: document.getElementById('ev-type'),
-                err: document.getElementById('err-ev-type'),
-                hintId: 'hint-ev-type'
-            },
-            date: {
-                input: document.getElementById('ev-date'),
-                err: document.getElementById('err-ev-date'),
-                hintId: 'hint-ev-date'
-            },
-            endDate: {
-                input: document.getElementById('ev-end-date'),
-                err: document.getElementById('err-ev-end-date'),
-                hintId: 'hint-ev-end-date'
-            },
-            start: {
-                input: document.getElementById('ev-start'),
-                err: document.getElementById('err-ev-start'),
-                hintId: 'hint-ev-time'
-            },
-            end: {
-                input: document.getElementById('ev-end'),
-                err: document.getElementById('err-ev-end'),
-                hintId: 'hint-ev-time'
-            },
-            place: {
-                input: document.getElementById('ev-place'),
-                err: document.getElementById('err-ev-place'),
-                hintId: 'hint-ev-place',
-                counter: document.getElementById('count-ev-place'),
-                limit: limits.place
-            },
-            details: {
-                input: document.getElementById('ev-details'),
-                err: document.getElementById('err-ev-details'),
-                hintId: 'hint-ev-details',
-                counter: document.getElementById('count-ev-details'),
-                limit: limits.details
-            }
-        };
-
-        var fieldOrder = ['title', 'type', 'date', 'endDate', 'start', 'end', 'place', 'details'];
-
-        /* List & undo */
-        var eventListEl = document.getElementById('event-list');
-        var undoBtn = document.getElementById('event-undo');
-        var undoBar = document.getElementById('event-undo-wrap');
-
-        /* Preview */
-        var previewContainer = document.getElementById('cal-preview-container');
-        var previewCal = calLib.create(previewContainer);
-
-        /* Delete dialog */
-        var deleteDialog = document.getElementById('event-delete-dialog');
-        var deleteDialogText = document.getElementById('event-delete-text');
-        var deleteConfirmBtn = document.getElementById('event-delete-confirm');
-        var deleteCancelBtn = document.getElementById('event-delete-cancel');
 
         /* State */
-        var calState = { current: [], previous: null };
+        var saved = [];             /* events in the file */
+        var hasPrevious = false;
+        var loadState = 'loading';  /* 'loading', 'ready' or 'failed' */
         var editingId = '';
         var isBusy = false;
         var pendingDelete = null;
-        var lastDeleteTrigger = null;
-
-        /* Tab switching */
-        function activateTab(index, moveFocus) {
-            tabs.forEach(function (tab, i) {
-                if (!tab || !panels[i]) return;
-                var selected = i === index;
-                tab.setAttribute('aria-selected', selected ? 'true' : 'false');
-                tab.setAttribute('tabindex', selected ? '0' : '-1');
-                panels[i].hidden = !selected;
-            });
-            if (moveFocus && tabs[index]) {
-                tabs[index].focus();
-            }
-        }
-
-        if (tabRecap && tabCalendar) {
-            tabs.forEach(function (tab, i) {
-                tab.addEventListener('click', function () {
-                    activateTab(i, false);
-                });
-            });
-            if (tabList) {
-                tabList.addEventListener('keydown', function (e) {
-                    var currentIdx = tabs.indexOf(document.activeElement);
-                    if (currentIdx === -1) return;
-                    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-                        e.preventDefault();
-                        var dir = e.key === 'ArrowRight' ? 1 : -1;
-                        var nextIdx = (currentIdx + dir + tabs.length) % tabs.length;
-                        activateTab(nextIdx, true);
-                    } else if (e.key === 'Home') {
-                        e.preventDefault();
-                        activateTab(0, true);
-                    } else if (e.key === 'End') {
-                        e.preventDefault();
-                        activateTab(tabs.length - 1, true);
-                    }
-                });
-            }
-        }
-
-        function showStatus(message) {
-            if (!message) {
-                calStatus.hidden = true;
-                calStatus.textContent = '';
-                return;
-            }
-            calStatus.textContent = message;
-            calStatus.hidden = false;
-        }
-
-        function showError(message) {
-            if (!message) {
-                calError.hidden = true;
-                calError.textContent = '';
-                return;
-            }
-            calError.textContent = message;
-            calError.hidden = false;
-        }
-
-        function visibleNote(result) {
-            return result && result.live
-                ? ' Visitors see the change now.'
-                : ' It can take up to 5 minutes until visitors see the change.';
-        }
-
-        function isSessionError(err) {
-            return Boolean(err && err.code === 'login');
-        }
-
-        function handleSessionLoss() {
-            closeDialog(deleteDialog);
-            pendingDelete = null;
-            showStatus('');
-            showError('');
-            document.dispatchEvent(new CustomEvent('byu-login-lost'));
-        }
+        var deleteTrigger = null;
+        var month = store.today().slice(0, 7);  /* 'YYYY-MM' */
 
         function setBusy(busy) {
             isBusy = busy;
-            saveBtn.disabled = busy;
-            cancelBtn.disabled = busy;
-            undoBtn.disabled = busy;
-            deleteConfirmBtn.disabled = busy;
-            var rowButtons = eventListEl.querySelectorAll('button.cal-row-btn');
-            rowButtons.forEach(function (btn) {
-                btn.disabled = busy;
-            });
+            [saveBtn, clearBtn, undoBtn, byId('event-delete-confirm')].forEach(function (el) { el.disabled = busy; });
+            listEl.querySelectorAll('.ed-event button').forEach(function (el) { el.disabled = busy; });
         }
 
         function setFieldError(name, message) {
-            var f = fields[name];
-            if (!f || !f.input || !f.err) return;
-            if (message) {
-                f.err.textContent = message;
-                f.err.hidden = false;
-                f.input.setAttribute('aria-invalid', 'true');
-                f.input.setAttribute('aria-describedby', f.err.id + ' ' + f.hintId);
-            } else {
-                f.err.textContent = '';
-                f.err.hidden = true;
-                f.input.removeAttribute('aria-invalid');
-                f.input.setAttribute('aria-describedby', f.hintId);
-            }
+            ui.setFieldError(fields[name].input, fields[name].err, message);
         }
 
-        function clearAllFieldErrors() {
-            fieldOrder.forEach(function (name) {
-                setFieldError(name, '');
+        function showFieldErrors(errors) {
+            var first = null;
+            Object.keys(fields).forEach(function (name) {
+                setFieldError(name, errors[name] || '');
+                if (errors[name] && !first) first = fields[name].input;
             });
-        }
-
-        function applyFieldErrors(errors) {
-            var firstInvalid = null;
-            fieldOrder.forEach(function (name) {
-                var msg = errors && errors[name] ? errors[name] : '';
-                setFieldError(name, msg);
-                if (msg && !firstInvalid && fields[name].input) {
-                    firstInvalid = fields[name].input;
-                }
-            });
-            if (firstInvalid) {
-                firstInvalid.focus();
-            }
+            if (first) first.focus();
         }
 
         function updateCounter(name) {
             var f = fields[name];
-            if (!f || !f.counter || !f.input) return;
-            var len = String(f.input.value || '').replace(/\r\n?/g, '\n').trim().length;
-            f.counter.textContent = len + ' / ' + f.limit;
-            var isOver = len > f.limit;
-            f.counter.classList.toggle('rcp-is-over', isOver);
-            if (isOver) {
-                setFieldError(name, 'Please keep this under ' + f.limit + ' characters.');
-            } else if (f.err && f.err.textContent.indexOf('Please keep this under') === 0) {
-                setFieldError(name, '');
-            }
+            if (!f.counter) return;
+            var length = f.input.value.replace(/\r\n?/g, '\n').trim().length;
+            f.counter.textContent = length + ' / ' + f.limit;
+            f.counter.classList.toggle('is-over', length > f.limit);
+            /* Place and details show their counter only when the text gets long. */
+            f.counter.hidden = name !== 'title' && length < f.limit * 0.8;
         }
 
-        function updateAllCounters() {
-            ['title', 'place', 'details'].forEach(updateCounter);
+        /* Form */
+        function getType() {
+            return form.elements.type.value;
         }
 
         function getFormValues() {
-            return {
-                title: fields.title.input.value,
-                type: fields.type.input.value,
-                date: fields.date.input.value,
-                endDate: fields.endDate.input.value,
-                start: fields.start.input.value,
-                end: fields.end.input.value,
-                place: fields.place.input.value,
-                details: fields.details.input.value
-            };
+            var values = { id: editingId, type: getType() };
+            Object.keys(fields).forEach(function (name) { values[name] = fields[name].input.value; });
+            if (!multiDay.checked) values.endDate = '';
+            if (allDay.checked) values.start = values.end = '';
+            return values;
         }
 
-        function syncEditModeUI() {
-            var isEditing = Boolean(editingId);
-            formTitle.textContent = isEditing ? 'Edit event' : 'New event';
-            saveBtn.textContent = isEditing ? 'Save changes' : 'Add event';
-            cancelBtn.hidden = !isEditing;
-
-            var rows = eventListEl.querySelectorAll('.cal-edit-row');
-            rows.forEach(function (row) {
-                row.classList.toggle('cal-edit-row--editing', isEditing && row.getAttribute('data-id') === editingId);
-            });
+        function updateSwitches() {
+            byId('ev-end-wrap').hidden = !multiDay.checked;
+            byId('ev-times').hidden = allDay.checked;
+            ['start', 'end'].forEach(function (name) { fields[name].input.disabled = allDay.checked; });
         }
 
-        function resetForm() {
-            editingId = '';
-            fieldOrder.forEach(function (name) {
-                if (fields[name].input) fields[name].input.value = '';
+        /* Puts an event or (with {}) nothing into the form. */
+        function fillForm(ev) {
+            editingId = ev.id || '';
+            Object.keys(fields).forEach(function (name) {
+                ui.setValue(fields[name].input, ev[name] || '');
+                updateCounter(name);
             });
-            fields.type.input.value = 'special';
-            clearAllFieldErrors();
-            updateAllCounters();
-            syncEditModeUI();
+            form.elements.type.value = ev.type || 'special';
+            multiDay.checked = Boolean(ev.endDate);
+            allDay.checked = Boolean(ev.id && !ev.start);
+            showFieldErrors({});
+            updateSwitches();
+            showEditing();
+            renderMonth();
+        }
+
+        function showEditing() {
+            byId('event-form-title').textContent = editingId ? 'Edit event' : 'New event';
+            byId('event-save-text').textContent = editingId ? 'Save changes' : 'Add event';
+            clearBtn.textContent = editingId ? 'Cancel editing' : 'Clear';
+            listEl.querySelectorAll('.ed-event').forEach(function (row) {
+                row.classList.toggle('is-editing', Boolean(editingId) && row.dataset.id === editingId);
+            });
         }
 
         function startEditing(ev) {
-            editingId = ev.id;
-            fields.title.input.value = ev.title || '';
-            fields.type.input.value = ev.type || 'special';
-            fields.date.input.value = ev.date || '';
-            fields.endDate.input.value = ev.endDate || '';
-            fields.start.input.value = ev.start || '';
-            fields.end.input.value = ev.end || '';
-            fields.place.input.value = ev.place || '';
-            fields.details.input.value = ev.details || '';
-            clearAllFieldErrors();
-            showError('');
-            updateAllCounters();
-            syncEditModeUI();
+            fillForm(ev);
+            ui.showAlert(errorEl, '');
+            showMonth(ev.date.slice(0, 7));
+            form.scrollIntoView({ block: 'nearest' });
             fields.title.input.focus();
-            if (typeof formTitle.scrollIntoView === 'function') {
-                var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-                formTitle.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'nearest' });
+        }
+
+        /* Month */
+        function daysOf(iso, events) {
+            return events.filter(function (ev) { return ev.date <= iso && (ev.endDate || ev.date) >= iso; });
+        }
+
+        function dayButton(iso, events) {
+            var values = getFormValues();
+            var button = ui.make('button', 'ed-day');
+            button.type = 'button';
+            button.dataset.date = iso;
+            button.appendChild(ui.make('span', 'ed-day-num', String(Number(iso.slice(8)))));
+            var marks = ui.make('span', 'ed-day-marks');
+            TYPES.forEach(function (type) {
+                if (events.some(function (ev) { return ev.type === type; })) marks.appendChild(ui.make('span', 'ed-mark ed-mark--' + type));
+            });
+            button.appendChild(marks);
+
+            if (iso === store.today()) {
+                button.classList.add('is-today');
+                button.setAttribute('aria-current', 'date');
             }
+            var isStart = iso === values.date;
+            if (isStart) button.classList.add('is-selected', 'is-' + values.type);
+            else if (values.date && iso > values.date && iso <= values.endDate) button.classList.add('is-range', 'is-' + values.type);
+            button.setAttribute('aria-pressed', String(isStart));
+
+            var titles = events.map(function (ev) { return ev.title; }).join(', ');
+            button.title = titles || 'Choose this day';
+            button.setAttribute('aria-label', dayFmt.format(new Date(iso + 'T00:00:00Z')) + (titles ? ': ' + titles : ''));
+            button.addEventListener('click', function () {
+                ui.setValue(fields.date.input, iso);
+                fields.date.input.dispatchEvent(new Event('change'));
+                byId('month-days').querySelector('[data-date="' + iso + '"]').focus();
+            });
+            return button;
         }
 
-        function updateUndoUI() {
-            var hasPrev = calState.previous !== null && calState.previous !== undefined;
-            undoBtn.hidden = !hasPrev;
-            if (undoBar) undoBar.hidden = !hasPrev;
+        function renderMonth() {
+            var first = month + '-01';
+            var next = store.addDays(first, 31).slice(0, 7) + '-01';
+            var last = store.addDays(next, -1);
+            var events = loadState === 'ready' ? store.schedule(saved, first, last) : [];
+            byId('month-title').textContent = monthFmt.format(new Date(first + 'T00:00:00Z'));
+
+            var rows = [], row = null;
+            var offset = (new Date(first + 'T00:00:00Z').getUTCDay() + 6) % 7;     /* weeks start on Monday */
+            for (var day = store.addDays(first, -offset); day <= last || row.children.length < 7; day = store.addDays(day, 1)) {
+                if (!row || row.children.length === 7) {
+                    row = ui.make('tr');
+                    rows.push(row);
+                }
+                var cell = ui.make('td');
+                if (day >= first && day <= last) cell.appendChild(dayButton(day, daysOf(day, events)));
+                row.appendChild(cell);
+            }
+            byId('month-days').replaceChildren.apply(byId('month-days'), rows);
         }
 
-        function createEventRow(ev) {
-            var row = document.createElement('div');
-            row.className = 'cal-edit-row' + (editingId && ev.id === editingId ? ' cal-edit-row--editing' : '');
-            if (ev.id) row.setAttribute('data-id', ev.id);
+        function showMonth(value) {
+            month = value;
+            renderMonth();
+        }
 
-            var info = document.createElement('div');
-            info.className = 'cal-edit-row-info';
+        byId('month-prev').addEventListener('click', function () { showMonth(store.addDays(month + '-01', -1).slice(0, 7)); });
+        byId('month-next').addEventListener('click', function () { showMonth(store.addDays(month + '-01', 31).slice(0, 7)); });
+        byId('month-today').addEventListener('click', function () { showMonth(store.today().slice(0, 7)); });
+        /* Title and time of the weekly class can change. */
+        document.addEventListener('byu-weekly', renderMonth);
 
-            var titleEl = document.createElement('div');
-            titleEl.className = 'cal-edit-row-title';
-            titleEl.textContent = ev.title;
+        /* List */
+        function whenText(ev) {
+            var end = ev.endDate && ev.endDate !== ev.date ? ui.shortDate(ev.endDate) : '';
+            var from = ui.shortDate(ev.date) + (ev.start ? ' ' + ev.start : '');
+            var to = [end, ev.end].filter(Boolean).join(' ');
+            return from + (to ? ' \u2013 ' + to : '') + (ev.start ? '' : ' \u00B7 All day') + (ev.place ? ' \u00B7 ' + ev.place : '');
+        }
 
-            var metaEl = document.createElement('div');
-            metaEl.className = 'cal-edit-row-meta';
-            metaEl.textContent = formatRowDate(ev) + ' \u00B7 ' + formatTimeText(ev) + ' \u00B7 ' + store.types[ev.type];
+        function eventRow(ev) {
+            var row = ui.make('div', 'ed-event');
+            row.dataset.id = ev.id;
+            row.appendChild(ui.dateTile(ev.date, 'ed-tile--' + ev.type));
 
-            info.appendChild(titleEl);
-            info.appendChild(metaEl);
+            var text = ui.make('div', 'ed-event-text');
+            text.appendChild(ui.make('strong', '', ev.title));
+            var meta = ui.make('p', 'ed-event-meta');
+            meta.appendChild(ui.icon('calendar'));
+            meta.appendChild(ui.make('span', '', whenText(ev)));
+            text.appendChild(meta);
+            text.appendChild(ui.make('span', 'ed-type-tag ed-type-tag--' + ev.type, store.types[ev.type]));
+            row.appendChild(text);
 
-            var actions = document.createElement('div');
-            actions.className = 'cal-edit-row-actions';
-
-            var editBtn = document.createElement('button');
-            editBtn.type = 'button';
-            editBtn.className = 'rcp-btn rcp-btn--outline cal-row-btn';
-            editBtn.textContent = 'Edit';
+            var editBtn = ui.button('ed-btn ed-btn--small', 'edit', 'Edit');
             editBtn.setAttribute('aria-label', 'Edit ' + ev.title);
-            editBtn.disabled = isBusy;
-            editBtn.addEventListener('click', function () {
-                if (isBusy) return;
-                startEditing(ev);
-            });
-
-            var deleteBtn = document.createElement('button');
-            deleteBtn.type = 'button';
-            deleteBtn.className = 'rcp-btn rcp-btn--danger cal-row-btn';
-            deleteBtn.textContent = 'Delete';
+            editBtn.addEventListener('click', function () { startEditing(ev); });
+            var deleteBtn = ui.button('ed-btn ed-btn--small ed-btn--danger', 'trash', 'Delete');
             deleteBtn.setAttribute('aria-label', 'Delete ' + ev.title);
-            deleteBtn.disabled = isBusy;
             deleteBtn.addEventListener('click', function () {
-                if (isBusy) return;
                 pendingDelete = ev;
-                lastDeleteTrigger = deleteBtn;
-                deleteDialogText.textContent =
-                    'Delete \u201C' + ev.title + '\u201D (' + formatRowDate(ev) + ')? ' +
-                    'Visitors will no longer see it on the calendar. You can still bring it back with Undo.';
-                openDialog(deleteDialog);
+                deleteTrigger = deleteBtn;
+                byId('event-delete-text').textContent = 'Visitors will no longer see \u201C' + ev.title + '\u201D (' + ui.dayAndDate(ev.date) +
+                    ') in the calendar. You can still bring it back with Undo.';
+                ui.openDialog(deleteDialog);
             });
-
-            actions.appendChild(editBtn);
-            actions.appendChild(deleteBtn);
-
-            row.appendChild(info);
+            var actions = ui.make('div', 'ed-event-actions');
+            [editBtn, deleteBtn].forEach(function (button) {
+                button.disabled = isBusy;
+                actions.appendChild(button);
+            });
             row.appendChild(actions);
             return row;
         }
 
-        function renderEventList() {
-            clearElement(eventListEl);
-            var list = Array.isArray(calState.current) ? calState.current : [];
-            if (!list.length) {
-                var emptyP = document.createElement('p');
-                emptyP.className = 'cal-edit-empty';
-                emptyP.textContent = 'No events yet.';
-                eventListEl.appendChild(emptyP);
-                return;
+        function renderList() {
+            var today = store.today(), words = searchEl.value.trim().toLowerCase();
+            var pastWasOpen = Boolean(listEl.querySelector('.ed-past[open]'));
+            function isPast(ev) { return (ev.endDate || ev.date) < today; }
+            function matches(ev) {
+                return [ev.title, ev.place, ev.details, store.types[ev.type], ui.dayAndDate(ev.date)].join(' ').toLowerCase().indexOf(words) !== -1;
             }
+            var found = saved.filter(matches);
+            var upcoming = found.filter(function (ev) { return !isPast(ev); });
+            var past = found.filter(isPast).reverse();
 
-            var todayIso = store.today();
-            var upcoming = [];
-            var past = [];
-
-            list.forEach(function (ev) {
-                if ((ev.endDate || ev.date) >= todayIso) {
-                    upcoming.push(ev);
-                } else {
-                    past.push(ev);
-                }
-            });
-
-            if (upcoming.length) {
-                var upWrap = document.createElement('div');
-                upWrap.className = 'cal-edit-rows';
-                upcoming.forEach(function (ev) {
-                    upWrap.appendChild(createEventRow(ev));
-                });
-                eventListEl.appendChild(upWrap);
-            } else {
-                var noneUp = document.createElement('p');
-                noneUp.className = 'cal-edit-subnote';
-                noneUp.textContent = 'No upcoming events.';
-                eventListEl.appendChild(noneUp);
+            byId('event-count').textContent = saved.filter(function (ev) { return !isPast(ev); }).length + ' upcoming';
+            byId('event-count').hidden = loadState !== 'ready';
+            listEl.replaceChildren();
+            if (!upcoming.length) {
+                listEl.appendChild(ui.make('p', 'ed-empty', loadState === 'loading' ? 'Loading\u2026'
+                    : loadState === 'failed' ? 'The events could not be loaded.'
+                    : words && !past.length ? 'No event found.' : saved.length ? 'No upcoming events.' : 'No events yet.'));
             }
+            upcoming.forEach(function (ev) { listEl.appendChild(eventRow(ev)); });
 
             if (past.length) {
-                var details = document.createElement('details');
+                var details = ui.make('details', 'ed-past');
                 details.id = 'past-events';
-                details.className = 'cal-past-details';
-
-                var summary = document.createElement('summary');
-                summary.className = 'cal-past-summary';
-
-                var left = document.createElement('span');
-                left.className = 'cal-past-summary-left';
-                left.appendChild(createChevronIcon());
-                var label = document.createElement('span');
-                label.textContent = 'Past events';
-                left.appendChild(label);
-
-                var count = document.createElement('span');
-                count.className = 'cal-past-count';
-                count.textContent = String(past.length);
-
-                summary.appendChild(left);
-                summary.appendChild(count);
+                details.open = pastWasOpen || Boolean(words);
+                var summary = ui.make('summary');
+                summary.appendChild(ui.make('span', '', 'Past events'));
+                summary.appendChild(ui.make('span', 'ed-count', String(past.length)));
                 details.appendChild(summary);
-
-                var pastBody = document.createElement('div');
-                pastBody.className = 'cal-past-body';
-                past.slice().reverse().forEach(function (ev) {
-                    pastBody.appendChild(createEventRow(ev));
-                });
-                details.appendChild(pastBody);
-                eventListEl.appendChild(details);
+                past.forEach(function (ev) { details.appendChild(eventRow(ev)); });
+                listEl.appendChild(details);
             }
+            showEditing();
+        }
+        searchEl.addEventListener('input', renderList);
+
+        /* Loading and saving */
+        function useState(state) {
+            saved = state.current || [];
+            hasPrevious = Boolean(state.previous);
+            loadState = 'ready';
+            /* Someone else deleted the event being edited: the typed text stays and becomes a new event. */
+            if (editingId && !saved.some(function (ev) { return ev.id === editingId; })) editingId = '';
+            undoBtn.hidden = !hasPrevious;
+            byId('event-undo-wrap').hidden = !hasPrevious;
+            renderList();
+            renderMonth();
+            document.dispatchEvent(new CustomEvent('byu-state', { detail: { part: 'calendar', value: saved } }));
         }
 
-        function applyState(state) {
-            calState = {
-                current: state && Array.isArray(state.current) ? state.current : [],
-                previous: state && state.previous !== undefined ? state.previous : null
-            };
-            if (editingId && !calState.current.some(function (ev) { return ev.id === editingId; })) {
-                /* Keep typed text in the inputs so nothing is lost, but exit edit mode for the removed id. */
-                editingId = '';
-                syncEditModeUI();
-            }
-            renderEventList();
-            updateUndoUI();
-            if (previewCal) {
-                previewCal.setEvents(calState.current);
-            }
+        /* True if the key stopped working; recap-editor.js then shows the login page. */
+        function sessionLost(err) {
+            if (err.code !== 'login') return false;
+            ui.closeDialog(deleteDialog);
+            ui.toast(statusEl, '');
+            ui.showAlert(errorEl, '');
+            document.dispatchEvent(new CustomEvent('byu-login-lost'));
+            return true;
         }
 
-        function refreshState() {
-            return store.getState().then(function (state) {
-                applyState(state);
-                return state;
+        function load() {
+            return store.getState().then(useState).catch(function (err) {
+                if (sessionLost(err)) return;
+                if (loadState !== 'ready') loadState = 'failed';
+                renderList();
+                document.dispatchEvent(new CustomEvent('byu-state', { detail: { part: 'calendar', failed: true } }));
+                ui.showAlert(errorEl, err.message || 'Could not load the calendar.');
             });
         }
 
-        function loadInitialState() {
-            clearElement(eventListEl);
-            var loadingP = document.createElement('p');
-            loadingP.className = 'cal-edit-subnote';
-            loadingP.textContent = 'Loading\u2026';
-            eventListEl.appendChild(loadingP);
-            if (previewCal) {
-                previewCal.showMessage('Loading calendar\u2026');
-            }
-
-            return refreshState().catch(function (err) {
-                if (isSessionError(err)) {
-                    handleSessionLoss();
-                    return;
-                }
-                showError(err && err.message ? err.message : 'Could not load the calendar.');
-                renderEventList();
-                if (previewCal) {
-                    previewCal.showMessage('Could not load the calendar.', loadInitialState);
-                }
-            });
-        }
-
-        /* Live counters & field error clearing */
-        ['title', 'place', 'details'].forEach(function (name) {
-            fields[name].input.addEventListener('input', function () {
-                if (fields[name].err.textContent && fields[name].err.textContent.indexOf('Please keep this under') !== 0) {
-                    setFieldError(name, '');
-                }
-                updateCounter(name);
-            });
-        });
-
-        ['date', 'endDate', 'start', 'end'].forEach(function (name) {
-            function onDateOrTimeChange() {
-                setFieldError(name, '');
-                if (name === 'date') setFieldError('endDate', '');
-                if (name === 'start') setFieldError('end', '');
-                if (name === 'end') setFieldError('start', '');
-            }
-            fields[name].input.addEventListener('input', onDateOrTimeChange);
-            fields[name].input.addEventListener('change', onDateOrTimeChange);
-        });
-
-        /* Cancel editing */
-        cancelBtn.addEventListener('click', function () {
+        function change(action, done, failed, trigger, undoable) {
             if (isBusy) return;
-            resetForm();
-            showError('');
-            fields.title.input.focus();
-        });
+            setBusy(true);
+            ui.showAlert(errorEl, '');
+            ui.toast(statusEl, 'Saving\u2026', { busy: true });
+            action().then(function (state) {
+                useState(state);
+                ui.toast(statusEl, done + (state.live ? ' Visitors see the change now.' : ' It can take up to 5 minutes until visitors see the change.'),
+                    undoable ? { action: { text: 'Undo', run: undo } } : null);
+            }).catch(function (err) {
+                if (sessionLost(err)) return null;
+                ui.toast(statusEl, '');
+                if (err.fields) showFieldErrors(err.fields);
+                ui.showAlert(errorEl, err.message || failed);
+                return err.code === 'conflict' ? store.getState().then(useState).catch(sessionLost) : null;
+            }).finally(function () {
+                setBusy(false);
+                ui.keepFocus(trigger);
+            });
+        }
 
-        /* Form submit */
+        function undo() {
+            change(store.undo, 'Last change undone.', 'Could not undo the last change.', undoBtn);
+        }
+        undoBtn.addEventListener('click', undo);
+
         form.addEventListener('submit', function (e) {
             e.preventDefault();
             if (isBusy) return;
-
-            showError('');
+            ui.showAlert(errorEl, '');
             var values = getFormValues();
-            var checked = store.validate(values);
-            if (Object.keys(checked.errors).length > 0) {
-                applyFieldErrors(checked.errors);
-                return;
-            }
-
-            clearAllFieldErrors();
-            setBusy(true);
-            showStatus('Saving\u2026');
-
-            var wasEditing = Boolean(editingId);
-            var targetDate = checked.event.date;
-            var payload = {
-                id: wasEditing ? editingId : '',
-                title: values.title,
-                type: values.type,
-                date: values.date,
-                endDate: values.endDate,
-                start: values.start,
-                end: values.end,
-                place: values.place,
-                details: values.details
-            };
-
-            store.saveEvent(payload)
-                .then(function (result) {
-                    resetForm();
-                    applyState(result);
-                    if (previewCal && targetDate) {
-                        previewCal.showDate(targetDate);
-                    }
-                    showStatus((wasEditing ? 'Event saved.' : 'Event added.') + visibleNote(result));
-                    calStatus.focus();
-                })
-                .catch(function (err) {
-                    if (isSessionError(err)) {
-                        handleSessionLoss();
-                        return;
-                    }
-                    showStatus('');
-                    if (err && err.fields) {
-                        applyFieldErrors(err.fields);
-                    }
-                    showError(err && err.message ? err.message : 'Could not save the event.');
-                    if (err && err.code === 'conflict') {
-                        refreshState().catch(function (reloadErr) {
-                            if (isSessionError(reloadErr)) handleSessionLoss();
-                        });
-                    }
-                })
-                .finally(function () {
-                    setBusy(false);
+            var errors = store.validate(values).errors;
+            if (multiDay.checked && !values.endDate) errors.endDate = 'Please choose the last day.';
+            if (!allDay.checked && !values.start && !errors.start) errors.start = 'Please enter a time or turn on \u201CAll day\u201D.';
+            showFieldErrors(errors);
+            if (Object.keys(errors).length) return;
+            change(function () {
+                return store.saveEvent(values).then(function (state) {
+                    fillForm({});
+                    month = values.date.slice(0, 7);
+                    return state;
                 });
+            }, editingId ? 'Event saved.' : 'Event added.', 'Could not save the event.', saveBtn, true);
         });
 
-        /* Delete dialog actions */
-        deleteCancelBtn.addEventListener('click', function () {
-            closeDialog(deleteDialog);
-            pendingDelete = null;
-            if (lastDeleteTrigger && document.contains(lastDeleteTrigger)) {
-                lastDeleteTrigger.focus();
-            }
+        clearBtn.addEventListener('click', function () {
+            fillForm({});
+            ui.showAlert(errorEl, '');
+            fields.title.input.focus();
         });
 
-        deleteDialog.addEventListener('click', function (e) {
-            if (e.target === deleteDialog) {
-                closeDialog(deleteDialog);
-                pendingDelete = null;
-            }
+        byId('event-delete-cancel').addEventListener('click', function () {
+            ui.closeDialog(deleteDialog);
+            deleteTrigger.focus();
         });
-
-        deleteConfirmBtn.addEventListener('click', function () {
-            if (isBusy || !pendingDelete) return;
-            var target = pendingDelete;
-            pendingDelete = null;
-            closeDialog(deleteDialog);
-
-            setBusy(true);
-            showError('');
-            showStatus('Saving\u2026');
-
-            store.deleteEvent(target.id)
-                .then(function (result) {
-                    if (editingId === target.id) {
-                        resetForm();
-                    }
-                    applyState(result);
-                    showStatus('Event deleted.' + visibleNote(result));
-                    calStatus.focus();
-                })
-                .catch(function (err) {
-                    if (isSessionError(err)) {
-                        handleSessionLoss();
-                        return;
-                    }
-                    showStatus('');
-                    showError(err && err.message ? err.message : 'Could not delete the event.');
-                    if (err && err.code === 'conflict') {
-                        refreshState().catch(function (reloadErr) {
-                            if (isSessionError(reloadErr)) handleSessionLoss();
-                        });
-                    }
-                })
-                .finally(function () {
-                    setBusy(false);
+        byId('event-delete-confirm').addEventListener('click', function () {
+            ui.closeDialog(deleteDialog);
+            var id = pendingDelete.id;
+            change(function () {
+                return store.deleteEvent(id).then(function (state) {
+                    if (editingId === id) fillForm({});
+                    return state;
                 });
+            }, 'Event deleted.', 'Could not delete the event.', undoBtn, true);
         });
 
-        /* Undo last change */
-        undoBtn.addEventListener('click', function () {
-            if (isBusy || calState.previous === null || calState.previous === undefined) return;
-
-            setBusy(true);
-            showError('');
-            showStatus('Saving\u2026');
-
-            store.undo()
-                .then(function (result) {
-                    applyState(result);
-                    showStatus('Last change undone.' + visibleNote(result));
-                    calStatus.focus();
-                })
-                .catch(function (err) {
-                    if (isSessionError(err)) {
-                        handleSessionLoss();
-                        return;
-                    }
-                    showStatus('');
-                    showError(err && err.message ? err.message : 'Could not undo the last change.');
-                    if (err && err.code === 'conflict') {
-                        refreshState().catch(function (reloadErr) {
-                            if (isSessionError(reloadErr)) handleSessionLoss();
-                        });
-                    }
-                })
-                .finally(function () {
-                    setBusy(false);
+        /* Typing */
+        ['title', 'place', 'details'].forEach(function (name) {
+            fields[name].input.addEventListener('input', function () {
+                setFieldError(name, '');
+                updateCounter(name);
+            });
+        });
+        ['date', 'endDate', 'start', 'end'].forEach(function (name) {
+            ['input', 'change'].forEach(function (type) {
+                fields[name].input.addEventListener(type, function () {
+                    (name === 'date' || name === 'endDate' ? ['date', 'endDate'] : ['start', 'end']).forEach(function (n) { setFieldError(n, ''); });
+                    var date = fields.date.input.value;
+                    if (name === 'date' && type === 'change' && date > '2000') month = date.slice(0, 7);
+                    renderMonth();
                 });
+            });
+        });
+        form.querySelectorAll('[name="type"]').forEach(function (radio) { radio.addEventListener('change', renderMonth); });
+        multiDay.addEventListener('change', function () {
+            setFieldError('endDate', '');
+            updateSwitches();
+            var date = fields.date.input.value;
+            if (multiDay.checked && date && fields.endDate.input.value <= date) ui.setValue(fields.endDate.input, store.addDays(date, 1));
+            renderMonth();
+        });
+        allDay.addEventListener('change', function () {
+            setFieldError('start', '');
+            setFieldError('end', '');
+            updateSwitches();
+        });
+        form.querySelectorAll('[data-place]').forEach(function (chip) {
+            chip.addEventListener('click', function () {
+                fields.place.input.value = chip.dataset.place;
+                fields.place.input.dispatchEvent(new Event('input'));
+            });
         });
 
-        /* Login lifecycle from recap-editor.js */
+        /* Login from recap-editor.js */
         document.addEventListener('byu-login', function (e) {
-            var keepDraft = Boolean(e && e.detail && e.detail.keepDraft);
-            if (!keepDraft) {
-                activateTab(0, false);
-                showStatus('');
-                showError('');
-                resetForm();
-            } else {
-                showError('');
-                updateAllCounters();
+            ui.showAlert(errorEl, '');
+            if (!e.detail.keepDraft) {
+                ui.toast(statusEl, '');
+                saved = [];
+                loadState = 'loading';
+                searchEl.value = '';
+                month = store.today().slice(0, 7);
+                fillForm({});
+                renderList();
             }
-            loadInitialState();
+            load();
         });
 
-        updateAllCounters();
-        updateUndoUI();
+        fillForm({});
     }
 
     if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', initCalendarEditor);
+        document.addEventListener('DOMContentLoaded', init);
     } else {
-        initCalendarEditor();
+        init();
     }
 })();
