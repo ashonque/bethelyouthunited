@@ -2397,17 +2397,12 @@
 
         /* ===== FOOTER ===== */
         footer { background: rgba(0,0,0,0.5); padding: clamp(2rem, 5vw, 4rem) var(--section-padding-x) clamp(1rem, 3vw, 2rem); border-top: 1px solid rgba(255,255,255,0.05); }
-        .footer-content { max-width: var(--content-max); margin: 0 auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(1.75rem, 3vw, 3rem); margin-bottom: clamp(1.5rem, 3vw, 2.5rem); }
-        .footer-about, .footer-links:nth-child(2) { grid-column: 1 / -1; }
-        .footer-links:nth-child(2) ul { display: flex; flex-wrap: wrap; gap: 0 1.75rem; }
+        .footer-content { max-width: var(--content-max); margin: 0 auto; display: grid; grid-template-columns: 1fr; gap: clamp(1.75rem, 3vw, 3rem); margin-bottom: clamp(1.5rem, 3vw, 2.5rem); }
+        .footer-about p { max-width: 34rem; }
+        .footer-links ul { display: flex; flex-wrap: wrap; gap: 0 1.75rem; }
         @media (min-width: 600px) {
-            .footer-content { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-            .footer-links:nth-child(2) { grid-column: auto; }
-            .footer-links:nth-child(2) ul { display: block; }
-        }
-        @media (min-width: 1024px) {
-            .footer-content { grid-template-columns: 1.7fr 1fr 1fr 1fr; }
-            .footer-about { grid-column: auto; }
+            .footer-content { grid-template-columns: minmax(0, 1fr) auto; }
+            .footer-links ul { display: block; }
         }
         .footer-about h3 { font-size: clamp(1.2rem, 3vw, 1.5rem); margin-bottom: clamp(0.5rem, 1.5vw, 1rem); font-weight: 700; }
         .footer-about p { color: var(--gray-text); line-height: 1.8; font-size: clamp(0.85rem, 1.8vw, 1rem); }
@@ -2564,7 +2559,7 @@
     <section class="carousel-section">
         <div class="carousel-container">
             <div class="carousel-slide active" data-slide="0">
-                <img src="fi.JPEG" alt="Bethel Pentecostal Worship Germany — Bethel Church Youth">
+                <img src="img/slide-worship-1920.webp" srcset="img/slide-worship-960.webp 960w, img/slide-worship-1920.webp 1920w" sizes="max(100vw, 80vh)" width="1920" height="1280" fetchpriority="high" decoding="async" alt="Bethel Pentecostal Worship Germany — Bethel Church Youth">
                 <div class="carousel-caption">
                     <div class="carousel-caption-content">
                         <h3>Worship & Praise</h3>
@@ -2573,7 +2568,7 @@
                 </div>
             </div>
             <div class="carousel-slide" data-slide="1">
-                <img src="fift.JPEG" alt="Bethel Church Youth Fellowship Germany — Pentecostal Community">
+                <img src="img/slide-community-1920.webp" srcset="img/slide-community-960.webp 960w, img/slide-community-1920.webp 1920w" sizes="max(100vw, 80vh)" width="1920" height="1280" loading="lazy" decoding="async" alt="Bethel Church Youth Fellowship Germany — Pentecostal Community">
                 <div class="carousel-caption">
                     <div class="carousel-caption-content">
                         <h3>Community & Fellowship</h3>
@@ -2582,7 +2577,7 @@
                 </div>
             </div>
             <div class="carousel-slide" data-slide="2">
-                <img src="fo.jpeg" alt="Serving Together Bethel Pentecostal Church Germany">
+                <img src="img/slide-serving-1920.webp" srcset="img/slide-serving-960.webp 960w, img/slide-serving-1920.webp 1920w" sizes="max(100vw, 80vh)" width="1920" height="1080" loading="lazy" decoding="async" alt="Serving Together Bethel Pentecostal Church Germany">
                 <div class="carousel-caption">
                     <div class="carousel-caption-content">
                         <h3>Serving Together</h3>
@@ -2591,7 +2586,7 @@
                 </div>
             </div>
             <div class="carousel-slide" data-slide="3">
-                <img src="six.jpeg" alt="Bible Study Bethel Church Germany — Pentecostal Youth">
+                <img src="img/slide-faith-1620.webp" srcset="img/slide-faith-960.webp 960w, img/slide-faith-1620.webp 1620w" sizes="max(100vw, 80vh)" width="1620" height="1080" loading="lazy" decoding="async" alt="Bible Study Bethel Church Germany — Pentecostal Youth">
                 <div class="carousel-caption">
                     <div class="carousel-caption-content">
                         <h3>Growing in Faith</h3>
@@ -2713,7 +2708,7 @@
                 </div>
             </div>
             <div class="map-container fade-in">
-                <img src="vi.jpg" alt="Bethel Indian Pentecostal Church Location Germany Siegen">
+                <img src="img/location-574.webp" width="574" height="1020" loading="lazy" decoding="async" alt="Bethel Indian Pentecostal Church Location Germany Siegen">
             </div>
         </div>
     </section>
@@ -2725,13 +2720,13 @@
             <h2 class="section-title">Gallery</h2>
         </div>
         <div class="gallery-grid" id="galleryGrid">
-            <div class="gallery-item fade-in" data-index="0"><img src="p.jpg"    alt="Bethel Pentecostal Church Community Germany"></div>
-            <div class="gallery-item fade-in" data-index="1"><img src="main.jpg" alt="Bethel Church Youth Fellowship Germany"></div>
-            <div class="gallery-item fade-in" data-index="2"><img src="C.jpg"    alt="Bethel Church Worship Service Germany"></div>
-            <div class="gallery-item fade-in" data-index="3"><img src="se.JPEG"  alt="Bethel Pentecostal Youth Gathering Germany"></div>
-            <div class="gallery-item fade-in" data-index="4"><img src="H.jpg"    alt="Bethel Church Believers Germany"></div>
-            <div class="gallery-item fade-in" data-index="5"><img src="ber.jpg"  alt="Bethel Church Christian Event Germany"></div>
-            <div class="gallery-item fade-in" data-index="6"><img src="we.jpg"   alt="Bethel Church Youth Life Germany Europe"></div>
+            <div class="gallery-item fade-in" data-index="0"><img src="img/gallery-1-large.webp" data-full="img/gallery-1-large.webp" width="1200" height="675" loading="lazy" decoding="async" alt="Bethel Pentecostal Church Community Germany"></div>
+            <div class="gallery-item fade-in" data-index="1"><img src="img/gallery-2-thumb.webp" data-full="img/gallery-2-large.webp" width="640" height="480" loading="lazy" decoding="async" alt="Bethel Church Youth Fellowship Germany"></div>
+            <div class="gallery-item fade-in" data-index="2"><img src="img/gallery-3-thumb.webp" data-full="img/gallery-3-large.webp" width="1046" height="480" loading="lazy" decoding="async" alt="Bethel Church Worship Service Germany"></div>
+            <div class="gallery-item fade-in" data-index="3"><img src="img/gallery-4-thumb.webp" data-full="img/gallery-4-large.webp" width="720" height="480" loading="lazy" decoding="async" alt="Bethel Pentecostal Youth Gathering Germany"></div>
+            <div class="gallery-item fade-in" data-index="4"><img src="img/gallery-5-thumb.webp" data-full="img/gallery-5-large.webp" width="1044" height="480" loading="lazy" decoding="async" alt="Bethel Church Believers Germany"></div>
+            <div class="gallery-item fade-in" data-index="5"><img src="img/gallery-6-thumb.webp" data-full="img/gallery-6-large.webp" width="1046" height="480" loading="lazy" decoding="async" alt="Bethel Church Christian Event Germany"></div>
+            <div class="gallery-item fade-in" data-index="6"><img src="img/gallery-7-thumb.webp" data-full="img/gallery-7-large.webp" width="480" height="640" loading="lazy" decoding="async" alt="Bethel Church Youth Life Germany Europe"></div>
         </div>
     </section>
 
@@ -3196,24 +3191,6 @@
                     <li><a href="#contact">Contact</a></li>
                 </ul>
             </div>
-            <div class="footer-links">
-                <h4>Resources</h4>
-                <ul>
-                    <li><a href="#">Sermons</a></li>
-                    <li><a href="#">Bible Studies</a></li>
-                    <li><a href="#">Prayer Requests</a></li>
-                    <li><a href="#">Give</a></li>
-                </ul>
-            </div>
-            <div class="footer-links">
-                <h4>Connect</h4>
-                <ul>
-                    <li><a href="#">Small Groups</a></li>
-                    <li><a href="#">Serve</a></li>
-                    <li><a href="#">Mission Trips</a></li>
-                    <li><a href="#">Volunteer</a></li>
-                </ul>
-            </div>
         </div>
         <div class="footer-bottom">
             <p>&copy; 2026 Bethel Youth United. All rights reserved. | Empowering Youth • Building Faith • Transforming Lives</p>
@@ -3332,7 +3309,7 @@
         const galleryImages = [];
         galleryItems.forEach(item => {
             const img = item.querySelector('img');
-            galleryImages.push({ src: img.src, alt: img.alt });
+            galleryImages.push({ src: img.dataset.full || img.src, alt: img.alt });
         });
 
         let currentLightbox = 0;
