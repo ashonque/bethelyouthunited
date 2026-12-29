@@ -147,10 +147,11 @@
         return state;
     }
 
+    /* Saving null takes the recap off the page. */
     async function save(recap) {
         var result = await github('contents/' + FILE, 'PUT', {
             message: 'Update Friday Recap',
-            content: toBase64(JSON.stringify(recap, null, 2) + '\n'),
+            content: toBase64(JSON.stringify(recap || {}, null, 2) + '\n'),
             sha: fileSha,
             branch: BRANCH,
             committer: AUTHOR,
@@ -202,6 +203,13 @@
             if (!state) await load();
             checked.recap.publishedAt = new Date().toISOString();
             return save(checked.recap);
+        },
+
+        /* Takes the recap off the page; undo brings it back. */
+        remove: async function () {
+            if (!state) await load();
+            if (!state.current) throw fail('There is no published recap to delete.');
+            return save(null);
         },
 
         /* Swaps back to the recap that was replaced. Running it again swaps forward. */

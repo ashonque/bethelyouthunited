@@ -22,7 +22,7 @@
     <link rel="manifest" href="../site.webmanifest">
     <link rel="shortcut icon" href="../favicon.ico">
 
-    <link rel="stylesheet" href="../assets/recap.css?v=2">
+    <link rel="stylesheet" href="../assets/recap.css?v=3">
 </head>
 <body class="rcp-body">
 
@@ -173,6 +173,9 @@
                                 <span class="rcp-live-tag">Published</span>
                                 <p id="live-current-topic" class="rcp-live-topic">Loading&hellip;</p>
                                 <p id="live-current-date" class="rcp-live-date"></p>
+                                <div id="delete-wrap" class="rcp-undo-wrap" hidden>
+                                    <button id="delete-btn" type="button" class="rcp-btn rcp-btn--danger">Delete this recap</button>
+                                </div>
                             </div>
                             <div id="live-prev-item" class="rcp-live-item" hidden>
                                 <span class="rcp-live-tag rcp-live-tag--prev">Previous recap</span>
@@ -220,6 +223,17 @@
         </div>
     </dialog>
 
+    <dialog id="delete-dialog" class="rcp-dialog" aria-labelledby="delete-dialog-title">
+        <div class="rcp-dialog-inner">
+            <h2 id="delete-dialog-title" class="rcp-dialog-title">Delete this recap?</h2>
+            <p class="rcp-dialog-text">Visitors will see &ldquo;No recap posted yet&rdquo; until you publish a new one. You can still bring it back with Undo. The old text also stays in the public history on GitHub.</p>
+            <div class="rcp-dialog-actions">
+                <button id="delete-cancel" type="button" class="rcp-btn rcp-btn--ghost">Cancel</button>
+                <button id="delete-confirm" type="button" class="rcp-btn rcp-btn--danger">Delete recap</button>
+            </div>
+        </div>
+    </dialog>
+
     <dialog id="load-dialog" class="rcp-dialog" aria-labelledby="load-dialog-title">
         <div class="rcp-dialog-inner">
             <h2 id="load-dialog-title" class="rcp-dialog-title">Replace your current draft?</h2>
@@ -235,8 +249,8 @@
         <p>&copy; 2026 Bethel Youth United &middot; <a href="../index.html">Back to site</a> &middot; <a href="../friday-recap/">Friday Recap</a></p>
     </footer>
 
-    <script src="../assets/recap-store.js?v=2"></script>
-    <script src="../assets/recap-page.js?v=2"></script>
-    <script src="../assets/recap-editor.js?v=2"></script>
+    <script src="../assets/recap-store.js?v=3"></script>
+    <script src="../assets/recap-page.js?v=3"></script>
+    <script src="../assets/recap-editor.js?v=3"></script>
 </body>
 </html>

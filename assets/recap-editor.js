@@ -199,6 +199,8 @@
         var livePrevDate = document.getElementById('live-prev-date');
         var undoWrap = document.getElementById('undo-wrap');
         var undoBtn = document.getElementById('undo-btn');
+        var deleteWrap = document.getElementById('delete-wrap');
+        var deleteBtn = document.getElementById('delete-btn');
 
         /* Preview */
         var previewContainer = document.getElementById('preview-container');
@@ -212,6 +214,10 @@
         var undoDialogText = document.getElementById('undo-dialog-text');
         var undoConfirm = document.getElementById('undo-confirm');
         var undoCancel = document.getElementById('undo-cancel');
+
+        var deleteDialog = document.getElementById('delete-dialog');
+        var deleteConfirm = document.getElementById('delete-confirm');
+        var deleteCancel = document.getElementById('delete-cancel');
 
         var loadDialog = document.getElementById('load-dialog');
         var loadConfirm = document.getElementById('load-confirm');
@@ -232,6 +238,8 @@
             publishConfirm.disabled = disabled;
             undoBtn.disabled = busy;
             undoConfirm.disabled = busy;
+            deleteBtn.disabled = busy;
+            deleteConfirm.disabled = busy;
             loadCurrentBtn.disabled = busy;
             logoutBtn.disabled = busy;
         }
@@ -411,10 +419,12 @@
                 liveCurrentTopic.textContent = cur.topic || 'Untitled recap';
                 liveCurrentDate.textContent = formatDateWords(cur.date) || cur.date || '';
                 loadCurrentBtn.hidden = false;
+                deleteWrap.hidden = false;
             } else {
                 liveCurrentTopic.textContent = 'No recap published yet.';
                 liveCurrentDate.textContent = '';
                 loadCurrentBtn.hidden = true;
+                deleteWrap.hidden = true;
             }
 
             if (prev && (prev.topic || prev.date)) {
@@ -442,6 +452,7 @@
             preserveDraftOnRelogin = true;
             closeDialog(publishDialog);
             closeDialog(undoDialog);
+            closeDialog(deleteDialog);
             closeDialog(loadDialog);
             showEditorError('');
             showEditorStatus('');
@@ -746,8 +757,45 @@
                 });
         });
 
+        /* Delete the published recap */
+        deleteBtn.addEventListener('click', function () {
+            if (isBusy) return;
+            openDialog(deleteDialog);
+        });
+
+        deleteCancel.addEventListener('click', function () {
+            closeDialog(deleteDialog);
+            deleteBtn.focus();
+        });
+
+        deleteConfirm.addEventListener('click', function () {
+            if (isBusy) return;
+            closeDialog(deleteDialog);
+            setBusy(true);
+            showEditorError('');
+            showEditorStatus('');
+
+            store.remove()
+                .then(function (state) {
+                    renderLivePanel(state);
+                    showEditorStatus('Deleted. It can take about 5 minutes until it is gone for visitors.', true);
+                    editorStatus.focus();
+                })
+                .catch(function (err) {
+                    if (isSessionError(err)) {
+                        handleSessionLoss();
+                        return;
+                    }
+                    showEditorError(err && err.message ? err.message : 'Could not delete the recap.');
+                    if (err && err.code === 'conflict') refreshState().catch(function () {});
+                })
+                .finally(function () {
+                    setBusy(false);
+                });
+        });
+
         /* Allow clicking the dialog backdrop to close */
-        [publishDialog, undoDialog, loadDialog].forEach(function (dlg) {
+        [publishDialog, undoDialog, deleteDialog, loadDialog].forEach(function (dlg) {
             dlg.addEventListener('click', function (e) {
                 if (e.target === dlg) {
                     closeDialog(dlg);
