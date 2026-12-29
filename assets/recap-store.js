@@ -17,12 +17,16 @@
     var API = 'https://api.github.com/repos/' + REPO + '/';
     /* Only keys that can be limited to one repository; the older kind opens the whole account. */
     var KEY_FORMAT = /^github_pat_[A-Za-z0-9_]{40,200}$/;
-    /* Check value for the editor's ID number (PBKDF2, SHA-256). This is an extra step on the login page;
-       the GitHub key is what really protects the files. */
+    /* Check values for the editor's ID numbers, one per person (PBKDF2, SHA-256). This is an extra step on the
+       login page; the GitHub key is what really protects the files. */
     var ID_CHECK = {
         rounds: 1000000,
         salt: 'dc2c3ac938866efb92b9adead450bada',
-        hash: 'd9ce5d715556fb9f2dd90fb5d324c2faeee66430c23feafd2458cf0da5f41d33'
+        hashes: [
+            'd9ce5d715556fb9f2dd90fb5d324c2faeee66430c23feafd2458cf0da5f41d33',
+            '39bd15a9235bafcfb8ec86234c2e4ffc3ff03b0ba803efde1cd2f8501df28ea8',
+            '4d80c76e141683d2dfe0151aafc69c7ec5bc855605f67fe6ccf55f6f5736406c'
+        ]
     };
     var AUTHOR = { name: 'Friday Recap Editor', email: 'noreply@bethelyouthunited.com' };
     var LIMITS = { topic: 100, passage: 80, summary: 1200, verse: 300 };
@@ -78,23 +82,23 @@
 
     var key = '';
 
-    /* The login is remembered in this browser until "Log out". The ID number itself is not stored; changing it
-       (a new ID_CHECK) ends every remembered login. */
+    /* The login is remembered in this browser until "Log out". The ID number itself is not stored. Removing
+       a check value from ID_CHECK ends the remembered logins of that person only. */
     var LOGIN = 'byu-login';
     var remembered = false;
 
     function savedLogin() {
         try {
             var saved = JSON.parse(localStorage.getItem(LOGIN));
-            return saved && saved.check === ID_CHECK.hash && KEY_FORMAT.test(saved.key) && typeof saved.name === 'string' ? saved : null;
+            return saved && ID_CHECK.hashes.indexOf(saved.check) !== -1 && KEY_FORMAT.test(saved.key) && typeof saved.name === 'string' ? saved : null;
         } catch (e) {
             return null;
         }
     }
 
-    function rememberLogin(name) {
+    function rememberLogin(name, check) {
         try {
-            localStorage.setItem(LOGIN, JSON.stringify({ key: key, name: name, check: ID_CHECK.hash }));
+            localStorage.setItem(LOGIN, JSON.stringify({ key: key, name: name, check: check }));
             remembered = true;
         } catch (e) { /* storage not allowed: logged in until the page is closed */ }
     }
@@ -400,14 +404,16 @@
         return err;
     }
 
-    async function idIsRight(id) {
+    /* Returns the matching check value, or '' for a wrong ID number. */
+    async function checkId(id) {
         var salt = Uint8Array.from(ID_CHECK.salt.match(/../g), function (h) { return parseInt(h, 16); });
         var secret = await crypto.subtle.importKey('raw', new TextEncoder().encode(id), 'PBKDF2', false, ['deriveBits']);
         var bits = await crypto.subtle.deriveBits(
             { name: 'PBKDF2', hash: 'SHA-256', salt: salt, iterations: ID_CHECK.rounds }, secret, 256);
-        return Array.from(new Uint8Array(bits), function (b) {
+        var hash = Array.from(new Uint8Array(bits), function (b) {
             return b.toString(16).padStart(2, '0');
-        }).join('') === ID_CHECK.hash;
+        }).join('');
+        return ID_CHECK.hashes.indexOf(hash) !== -1 ? hash : '';
     }
 
     async function github(path, method, body) {
@@ -790,7 +796,8 @@
             if (!KEY_FORMAT.test(value)) {
                 throw fail('This does not look like a recap key. It starts with \u201Cgithub_pat_\u201D.', 'key');
             }
-            if (!(await idIsRight(id))) throw fail('This ID number is not right.', 'id');
+            var check = await checkId(id);
+            if (!check) throw fail('This ID number is not right.', 'id');
             key = value;
             try {
                 /* Storing an unused scrap of text shows whether the key may save; it changes nothing visible. */
@@ -799,7 +806,7 @@
                 key = '';
                 throw err.code === 'login' ? fail('This key is wrong, expired or was cancelled.', 'key') : err;
             }
-            rememberLogin(name);
+            rememberLogin(name, check);
         },
         /* After a reload: continues the remembered login. Returns its name, or null. */
         resume: function () {
