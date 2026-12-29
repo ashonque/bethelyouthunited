@@ -3,7 +3,7 @@
  * Both are public files in their own GitHub repository: recap.json and events.json.
  * Visitors read them without logging in. The editor saves them with a GitHub key that
  * works for that repository only; GitHub itself checks the key on every save.
- * The key is kept in memory only and is sent to api.github.com only.
+ * The key stays in this browser until the editor logs out, and is sent to api.github.com only.
  *
  * Recap: { date:'YYYY-MM-DD', topic, passage, summary, verse, photo, publishedAt }
  * Event: { id, title, type:'bible'|'prayer'|'special', date:'YYYY-MM-DD', endDate:'' or later date,
@@ -36,6 +36,32 @@
     var ZOOM = 'https://us06web.zoom.us/j/85421151544?pwd=TjNYd080NitrRWhwOWdwUTN1c2kyQT09';
 
     var key = '';
+
+    /* The login is remembered in this browser until "Log out". The ID number itself is not stored; changing it
+       (a new ID_CHECK) ends every remembered login. */
+    var LOGIN = 'byu-login';
+    var remembered = false;
+
+    function savedLogin() {
+        try {
+            var saved = JSON.parse(localStorage.getItem(LOGIN));
+            return saved && saved.check === ID_CHECK.hash && KEY_FORMAT.test(saved.key) && typeof saved.name === 'string' ? saved : null;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function rememberLogin(name) {
+        try {
+            localStorage.setItem(LOGIN, JSON.stringify({ key: key, name: name, check: ID_CHECK.hash }));
+            remembered = true;
+        } catch (e) { /* storage not allowed: logged in until the page is closed */ }
+    }
+
+    function forgetLogin() {
+        remembered = false;
+        try { localStorage.removeItem(LOGIN); } catch (e) { /* nothing stored */ }
+    }
 
     /* Date and time in Germany right now, as numbers. */
     function berlin(now) {
@@ -293,6 +319,9 @@
         }
         if (response.ok) return response.json();
         if (response.status === 401) {
+            /* A mistyped key must not end a working login of another tab. */
+            var saved = savedLogin();
+            if (saved && saved.key === key) forgetLogin();
             key = '';
             throw fail('Please log in first.', 'login');
         }
@@ -444,6 +473,8 @@
         var HEAD = '| Date | Time | Name | Result | Time spent |\n| --- | --- | --- | --- | --- |\n';
         var WAITING = 'byu-login-log';
         var SAVE_EVERY = 5 * 60000;
+        var PARKED = 'byu-login-row';
+        var SAME_VISIT = 30 * 60000;
         var memory = [];        /* used if this browser does not allow storage */
         var session = null;     /* row of the current login */
         var timer = 0, countedAt = 0, savedAt = 0, wasVisible = false;
@@ -573,13 +604,31 @@
             session = null;
             clearInterval(timer);
         }
-        window.addEventListener('pagehide', function () { if (session) count(); });
+
+        /* A reload continues the same row. Only this tab can see the parked row. */
+        window.addEventListener('pagehide', function () {
+            if (!session) return;
+            count();
+            wasVisible = false;
+            try { sessionStorage.setItem(PARKED, JSON.stringify({ row: session, at: Date.now() })); } catch (e) { /* new row */ }
+        });
+
+        function takeParked() {
+            try {
+                var parked = JSON.parse(sessionStorage.getItem(PARKED));
+                sessionStorage.removeItem(PARKED);
+                return parked && Date.now() - parked.at < SAME_VISIT ? parked.row : null;
+            } catch (e) {
+                return null;
+            }
+        }
 
         return {
-            /* After a login. The result tells whether the log could be saved. */
-            start: function (name) {
+            /* After a login, or when a remembered login continues. The result tells whether the log could be saved. */
+            start: function (name, continued) {
                 stop();
-                session = newRow(name, 'Logged in', 0);
+                var parked = takeParked();
+                session = (continued && parked) || newRow(name, continued ? 'Came back, still logged in' : 'Logged in', 0);
                 countedAt = Date.now();
                 wasVisible = !document.hidden;
                 keep(session);
@@ -618,7 +667,7 @@
         onChange: recapFile.onChange,
 
         /* Editor only. The login also opens the calendar. */
-        signIn: async function (id, value) {
+        signIn: async function (id, value, name) {
             id = String(id || '').replace(/\s/g, '');
             value = String(value || '').trim();
             if (!id) throw fail('Please enter your ID number.', 'empty-id');
@@ -635,8 +684,19 @@
                 key = '';
                 throw err.code === 'login' ? fail('This key is wrong, expired or was cancelled.', 'key') : err;
             }
+            rememberLogin(name);
         },
-        signOut: async function () { key = ''; recapFile.forget(); eventsFile.forget(); },
+        /* After a reload: continues the remembered login. Returns its name, or null. */
+        resume: function () {
+            var saved = savedLogin();
+            if (!saved) return null;
+            key = saved.key;
+            remembered = true;
+            return saved.name;
+        },
+        /* True if another tab of this browser logged out. */
+        endedElsewhere: function () { return remembered && !savedLogin(); },
+        signOut: async function () { forgetLogin(); key = ''; recapFile.forget(); eventsFile.forget(); },
         getState: recapFile.load,
 
         publish: async function (input) {

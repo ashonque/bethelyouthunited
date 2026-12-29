@@ -22,7 +22,7 @@
     <link rel="manifest" href="../site.webmanifest">
     <link rel="shortcut icon" href="../favicon.ico">
 
-    <link rel="stylesheet" href="../assets/recap.css?v=10">
+    <link rel="stylesheet" href="../assets/recap.css?v=11">
     <link rel="stylesheet" href="../assets/calendar.css?v=2">
 </head>
 <body class="rcp-body">
@@ -49,7 +49,7 @@
         </noscript>
 
         <!-- Logged-out view -->
-        <section id="login-view" class="rcp-login-wrap" aria-labelledby="login-heading">
+        <section id="login-view" class="rcp-login-wrap" aria-labelledby="login-heading" hidden>
             <div class="rcp-card rcp-card--gold rcp-login-card">
                 <div class="rcp-ornament" aria-hidden="true">
                     <svg class="rcp-cross" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="butt" aria-hidden="true" focusable="false">
@@ -109,7 +109,7 @@
             <div class="rcp-editor-top">
                 <div class="rcp-user-info">
                     <span class="rcp-user-dot" aria-hidden="true"></span>
-                    <span>Logged in as <strong id="user-name"></strong> until you close or reload this page</span>
+                    <span>Logged in as <strong id="user-name"></strong>. You stay logged in on this device until you log out.</span>
                 </div>
                 <button id="logout-btn" type="button" class="rcp-btn rcp-btn--ghost">Log out</button>
             </div>
@@ -411,9 +411,9 @@
         <p>&copy; 2026 Bethel Youth United &middot; <a href="../index.html">Back to site</a> &middot; <a href="../friday-recap/">Friday Recap</a></p>
     </footer>
 
-    <script src="../assets/recap-store.js?v=10"></script>
-    <script src="../assets/recap-page.js?v=10"></script>
-    <script src="../assets/recap-editor.js?v=10"></script>
+    <script src="../assets/recap-store.js?v=11"></script>
+    <script src="../assets/recap-page.js?v=11"></script>
+    <script src="../assets/recap-editor.js?v=11"></script>
     <script src="../assets/calendar.js?v=2"></script>
     <script src="../assets/calendar-editor.js?v=2"></script>
 </body>

@@ -485,6 +485,27 @@
             });
         }
 
+        function openEditor(name, continued) {
+            userName.textContent = name;
+            logNote.hidden = true;
+            window.LoginLog.start(name, continued).catch(function () { logNote.hidden = false; });
+            enterEditor();
+        }
+
+        /* Logging out in one tab logs out the others; what was typed there is kept. */
+        function followLogout() {
+            if (editorView.hidden || !store.endedElsewhere()) return;
+            window.LoginLog.end().catch(function () {});
+            store.signOut();
+            preserveDraftOnRelogin = true;
+            [publishDialog, undoDialog, deleteDialog, loadDialog].forEach(closeDialog);
+            showEditorError('');
+            showEditorStatus('');
+            showLoginView('You logged out in another tab. What you typed here is still here after you log in again.');
+        }
+        window.addEventListener('storage', followLogout);
+        window.addEventListener('pageshow', followLogout);
+
         function enterEditor() {
             showLoginError('');
             showEditorError('');
@@ -543,14 +564,11 @@
                 return;
             }
             loginBtn.disabled = true;
-            store.signIn(loginId.value, loginKey.value)
+            store.signIn(loginId.value, loginKey.value, name)
                 .then(function () {
                     loginId.value = '';
                     loginKey.value = '';
-                    userName.textContent = name;
-                    logNote.hidden = true;
-                    window.LoginLog.start(name).catch(function () { logNote.hidden = false; });
-                    enterEditor();
+                    openEditor(name, false);
                 })
                 .catch(function (err) {
                     showLoginError(err && err.message ? err.message : 'Could not log in.');
@@ -859,7 +877,12 @@
             });
         });
 
-        showLoginView('');
+        /* A remembered login continues once the calendar part is ready too. */
+        setTimeout(function () {
+            var name = store.resume();
+            if (name === null) showLoginView('');
+            else openEditor(name, true);
+        }, 0);
     }
 
     if (document.readyState === 'loading') {
