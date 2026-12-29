@@ -214,8 +214,9 @@ html:has(.ed-body) {
     position: absolute;
     top: 0;
     left: 50%;
-    transform: translateX(-50%);
     width: 44rem;
+    margin-left: -22rem;
+    transform-origin: 50% 0;
     height: 62%;
     pointer-events: none;
     background: conic-gradient(from 150deg at 50% -45%,
@@ -225,24 +226,35 @@ html:has(.ed-body) {
 }
 
 /* Dust in the light */
-.ed-login-art::after {
-    content: '';
+.ed-dust {
     position: absolute;
     top: 0;
     left: 50%;
-    transform: translateX(-50%);
-    width: 22rem;
-    height: 30%;
+    width: 34rem;
+    height: 52%;
+    margin-left: -17rem;
     pointer-events: none;
-    background:
-        radial-gradient(circle at 22% 24%, rgba(219, 169, 63, 0.7) 1.2px, transparent 1.8px),
-        radial-gradient(circle at 70% 16%, rgba(219, 169, 63, 0.6) 1px, transparent 1.6px),
-        radial-gradient(circle at 58% 44%, rgba(219, 169, 63, 0.6) 1px, transparent 1.6px),
-        radial-gradient(circle at 36% 58%, rgba(219, 169, 63, 0.7) 1.2px, transparent 1.8px),
-        radial-gradient(circle at 82% 48%, rgba(219, 169, 63, 0.7) 1.2px, transparent 1.8px),
-        radial-gradient(circle at 46% 78%, rgba(219, 169, 63, 0.5) 1px, transparent 1.6px),
-        radial-gradient(circle at 12% 70%, rgba(219, 169, 63, 0.5) 1px, transparent 1.6px);
 }
+
+.ed-dust i {
+    position: absolute;
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: var(--ed-gold);
+    opacity: 0.6;
+}
+
+.ed-dust i:nth-child(1) { left: 38%; top: 16%; }
+.ed-dust i:nth-child(2) { left: 61%; top: 10%; width: 2px; height: 2px; }
+.ed-dust i:nth-child(3) { left: 47%; top: 30%; }
+.ed-dust i:nth-child(4) { left: 56%; top: 40%; width: 2px; height: 2px; }
+.ed-dust i:nth-child(5) { left: 33%; top: 46%; }
+.ed-dust i:nth-child(6) { left: 66%; top: 34%; }
+.ed-dust i:nth-child(7) { left: 51%; top: 6%; width: 2px; height: 2px; }
+.ed-dust i:nth-child(8) { left: 43%; top: 52%; width: 2px; height: 2px; }
+.ed-dust i:nth-child(9) { left: 59%; top: 22%; width: 2px; height: 2px; }
+.ed-dust i:nth-child(10) { left: 36%; top: 28%; width: 2px; height: 2px; }
 
 .ed-emblem {
     position: relative;
@@ -260,6 +272,15 @@ html:has(.ed-body) {
     pointer-events: none;
     z-index: 0;
     background: radial-gradient(closest-side, rgba(219, 169, 63, 0.16) 0%, rgba(219, 169, 63, 0.1) 70%, transparent 100%);
+}
+
+.ed-emblem-orbit {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    display: block;
 }
 
 .ed-emblem-rings {
@@ -337,6 +358,10 @@ html:has(.ed-body) {
     text-wrap: balance;
 }
 
+.ed-verse blockquote span {
+    display: block;
+}
+
 .ed-verse figcaption {
     margin-top: clamp(0.6rem, 1.5vh, 1.1rem);
     font-size: max(0.85rem, 12px);
@@ -353,6 +378,153 @@ html:has(.ed-body) {
     font-size: max(0.95rem, 13px);
     color: var(--ed-muted);
     text-align: center;
+}
+
+/* Login artwork in motion. Only shown to people who have not asked their device
+   for less motion; the rules above are the finished, still picture. */
+@media (prefers-reduced-motion: no-preference) {
+    /* 1. The light goes on, then sways a little */
+    .ed-login-art::before {
+        animation:
+            edLightOn 1.6s ease-out both,
+            edSway 14s ease-in-out 1.6s infinite,
+            edBreathe 7s ease-in-out 1.6s infinite;
+    }
+
+    .ed-emblem-beam {
+        animation: edAppear 1.4s ease-out 0.5s both, edBreathe 7s ease-in-out 1.9s infinite;
+    }
+
+    .ed-dust i {
+        opacity: 0;
+        animation: edDrift 12s linear infinite;
+    }
+
+    .ed-dust i:nth-child(1) { animation-duration: 11s; animation-delay: 0s; }
+    .ed-dust i:nth-child(2) { animation-duration: 13s; animation-delay: -4s; }
+    .ed-dust i:nth-child(3) { animation-duration: 12s; animation-delay: -8s; }
+    .ed-dust i:nth-child(4) { animation-duration: 10s; animation-delay: -2s; }
+    .ed-dust i:nth-child(5) { animation-duration: 14s; animation-delay: -6s; }
+    .ed-dust i:nth-child(6) { animation-duration: 12s; animation-delay: -10s; }
+    .ed-dust i:nth-child(7) { animation-duration: 15s; animation-delay: -12s; }
+    .ed-dust i:nth-child(8) { animation-duration: 11s; animation-delay: -5s; }
+    .ed-dust i:nth-child(9) { animation-duration: 14s; animation-delay: -9s; }
+    .ed-dust i:nth-child(10) { animation-duration: 13s; animation-delay: -3s; }
+
+    /* 2. The ring is drawn with the green dot in front, then keeps circling */
+    .ed-emblem-rings {
+        animation: edTurn 36s linear 2.3s infinite;
+    }
+
+    .ed-ring-line {
+        animation: edDraw 1.8s cubic-bezier(0.45, 0, 0.25, 1) 0.5s backwards;
+    }
+
+    .ed-ring-dot {
+        transform-origin: 360px 360px;
+        animation: edAppear 0.4s ease-out 0.4s backwards, edLead 1.8s cubic-bezier(0.45, 0, 0.25, 1) 0.5s backwards;
+    }
+
+    .ed-ring-tail {
+        animation: edAppear 0.8s ease-out 2s backwards;
+    }
+
+    .ed-emblem-orbit {
+        animation: edAppear 1.2s ease-out 1.2s backwards, edTurn 110s linear infinite reverse;
+    }
+
+    .ed-emblem-disc::before {
+        animation: edAppear 1.4s ease-out 0.3s backwards;
+    }
+
+    /* 3. The logo, with a soft shine crossing it now and then */
+    .ed-emblem-disc img {
+        animation: edLogo 1.2s ease-out 0.6s backwards;
+    }
+
+    .ed-emblem-disc::after {
+        content: '';
+        position: absolute;
+        z-index: 2;
+        width: 78%;
+        aspect-ratio: 440 / 354;
+        pointer-events: none;
+        background: linear-gradient(110deg, transparent 42%, rgba(219, 169, 63, 0.85) 50%, transparent 58%) no-repeat 130% 0 / 300% 100%;
+        -webkit-mask: url("logo-mark.webp") center / contain no-repeat;
+        mask: url("logo-mark.webp") center / contain no-repeat;
+        animation: edShine 9s ease-in-out 2.6s infinite backwards;
+    }
+
+    /* 4. The verse, line by line */
+    .ed-verse::before {
+        animation: edLine 0.8s ease-out 1.3s backwards;
+    }
+
+    .ed-verse blockquote span,
+    .ed-verse figcaption,
+    .ed-login-thanks {
+        animation: edRise 0.9s ease-out 1.5s backwards;
+    }
+
+    .ed-verse blockquote span:nth-child(2) { animation-delay: 1.9s; }
+    .ed-verse figcaption { animation-delay: 2.4s; }
+    .ed-login-thanks { animation-delay: 2.8s; }
+}
+
+@keyframes edLightOn {
+    from { opacity: 0; scale: 0.7 0.35; }
+}
+
+@keyframes edSway {
+    25% { rotate: 1.4deg; }
+    75% { rotate: -1.4deg; }
+}
+
+@keyframes edBreathe {
+    50% { opacity: 0.72; }
+}
+
+@keyframes edAppear {
+    from { opacity: 0; }
+}
+
+@keyframes edDrift {
+    0% { opacity: 0; translate: 0 -1.5rem; }
+    25% { opacity: 0.8; }
+    50% { opacity: 0.35; translate: 0.7rem 1.5rem; }
+    75% { opacity: 0.75; }
+    100% { opacity: 0; translate: -0.3rem 4.5rem; }
+}
+
+@keyframes edTurn {
+    to { rotate: 360deg; }
+}
+
+@keyframes edDraw {
+    from { stroke-dasharray: 1 1.1; stroke-dashoffset: 1; }
+    to { stroke-dasharray: 1 1.1; stroke-dashoffset: 0; }
+}
+
+@keyframes edLead {
+    from { rotate: -270deg; }
+    to { rotate: 0deg; }
+}
+
+@keyframes edLogo {
+    from { opacity: 0; scale: 0.93; }
+}
+
+@keyframes edShine {
+    0% { background-position: 130% 0; }
+    30%, 100% { background-position: -30% 0; }
+}
+
+@keyframes edLine {
+    from { opacity: 0; scale: 0 1; }
+}
+
+@keyframes edRise {
+    from { opacity: 0; translate: 0 0.8rem; }
 }
 
 /* Login form side and card. */

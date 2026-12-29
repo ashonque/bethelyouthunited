@@ -23,7 +23,7 @@
     <link rel="shortcut icon" href="../favicon.ico">
 
     <link rel="stylesheet" href="../assets/recap.css?v=14">
-    <link rel="stylesheet" href="../assets/editor.css?v=1">
+    <link rel="stylesheet" href="../assets/editor.css?v=2">
 </head>
 <body class="rcp-body ed-body">
     <!-- Icons, used as <use href="#i-..."> -->
@@ -88,6 +88,7 @@
 
         <div class="ed-login-split">
             <aside class="ed-login-art">
+                <div class="ed-dust" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
                 <div class="ed-emblem">
                     <div class="ed-emblem-beam" aria-hidden="true"></div>
                     <svg class="ed-emblem-rings" viewBox="0 0 720 720" fill="none" aria-hidden="true" focusable="false">
@@ -102,10 +103,12 @@
                                 <stop offset="1" stop-color="#dba93f" stop-opacity="0"/>
                             </linearGradient>
                         </defs>
+                        <path class="ed-ring-line" pathLength="1" d="M360 638A278 278 0 1 1 638 360" stroke="url(#ed-ring)" stroke-width="6"/>
+                        <path class="ed-ring-tail" d="M638 360A278 278 0 0 1 360 638" stroke="url(#ed-ring-end)" stroke-width="6"/>
+                        <circle class="ed-ring-dot" cx="638" cy="360" r="10" fill="#6bc07c"/>
+                    </svg>
+                    <svg class="ed-emblem-orbit" viewBox="0 0 720 720" fill="none" aria-hidden="true" focusable="false">
                         <circle class="ed-emblem-dash" cx="360" cy="360" r="352"/>
-                        <path d="M360 638A278 278 0 1 1 638 360" stroke="url(#ed-ring)" stroke-width="6"/>
-                        <path d="M638 360A278 278 0 0 1 360 638" stroke="url(#ed-ring-end)" stroke-width="6"/>
-                        <circle cx="638" cy="360" r="10" fill="#6bc07c"/>
                         <circle cx="77" cy="150" r="7" fill="#dba93f"/>
                         <circle cx="74" cy="565" r="4" fill="#dba93f"/>
                         <circle cx="622" cy="126" r="4" fill="#6bc07c"/>
@@ -114,7 +117,7 @@
                     <div class="ed-emblem-disc"><img src="../assets/logo-mark.webp" width="440" height="354" alt="Bethel Youth United"></div>
                 </div>
                 <figure class="ed-verse">
-                    <blockquote>Thy word is a lamp unto my feet,<br>and a light unto my path.</blockquote>
+                    <blockquote><span>Thy word is a lamp unto my feet,</span> <span>and a light unto my path.</span></blockquote>
                     <figcaption>Psalm 119:105</figcaption>
                 </figure>
                 <p class="ed-login-thanks">Thank you for serving our community.</p>
