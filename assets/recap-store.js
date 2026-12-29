@@ -1,6 +1,6 @@
-/* Friday Recap and calendar storage.
+/* Friday Recap, calendar and weekly section storage.
  *
- * Both are public files in their own GitHub repository: recap.json and events.json.
+ * All are public files in their own GitHub repository: recap.json, events.json and weekly.json.
  * Visitors read them without logging in. The editor saves them with a GitHub key that
  * works for that repository only; GitHub itself checks the key on every save.
  * The key stays in this browser until the editor logs out, and is sent to api.github.com only.
@@ -30,10 +30,51 @@
     var EVENT_LIMITS = { title: 80, place: 100, details: 500 };
     var EVENT_TYPES = { bible: 'Bible class', prayer: 'Prayer', special: 'Special' };
     var MAX_EVENTS = 200;
-    /* Shown on every Friday that has no Bible class of its own in events.json. */
-    var WEEKLY = { title: 'Weekly Bible Class', type: 'bible', start: '20:30', place: 'Zoom' };
-    var WEEKLY_END = '22:30';
-    var ZOOM = 'https://us06web.zoom.us/j/85421151544?pwd=TjNYd080NitrRWhwOWdwUTN1c2kyQT09';
+    /* "This Week at BYU" on the home page. The same texts are in index.html; a missing or damaged part of
+       weekly.json falls back to them. The class also appears in the calendar on every Friday that has no
+       Bible class of its own in events.json. */
+    var WEEKLY_DEFAULTS = {
+        heading: 'This Week at BYU',
+        subtitle: 'Stay updated with our weekly Bible class topics, quizzes and special announcements.',
+        title: 'Weekly Bible Class',
+        description: 'Join us this Friday for an engaging Bible study session. Grow in knowledge, ask questions and deepen your faith together as a family.',
+        start: '20:30',
+        place: 'Zoom (online)',
+        zoom: 'https://us06web.zoom.us/j/85421151544?pwd=TjNYd080NitrRWhwOWdwUTN1c2kyQT09',
+        topic: '',
+        topicDate: '',      /* the Friday this topic is for; afterwards it is no longer shown */
+        expect: ['Bible Study', 'Worship', 'Prayer', 'Fellowship', 'Bible Quiz'],
+        quizTitle: 'Bible Quiz',
+        quizText: "Test your knowledge! Our interactive Bible quiz sessions are a fun way to learn and grow. Stay tuned for this week's quiz topic.",
+        quizLinkText: 'Quiz details',
+        quizLink: 'https://www.instagram.com/bethel_youth_united/',
+        guestTitle: 'Special Guest',
+        guestText: 'We sometimes invite guest speakers to share testimonies and teachings. Follow our Instagram for announcements about upcoming guests.',
+        guestLinkText: 'See past guests',
+        guestLink: 'https://www.youtube.com/@BethelYouthUnited',
+        followTitle: 'Follow us for updates',
+        followText: 'Get the latest weekly topics, quiz alerts and guest announcements on our social media.',
+        instagram: 'https://www.instagram.com/bethel_youth_united/',
+        youtube: 'https://www.youtube.com/@BethelYouthUnited',
+        facebook: '',
+        recapTitle: 'Friday Recap',
+        recapText: 'Missed last Friday? Read a short summary of what we shared.'
+    };
+    var WEEKLY_LIMITS = {
+        heading: 50, subtitle: 160, title: 50, description: 240, place: 60, topic: 100,
+        quizTitle: 40, quizText: 240, quizLinkText: 30, guestTitle: 40, guestText: 240, guestLinkText: 30,
+        followTitle: 40, followText: 240, recapTitle: 40, recapText: 160,
+        zoom: 300, quizLink: 300, guestLink: 300, instagram: 300, youtube: 300, facebook: 300
+    };
+    /* Links and the sites they must lead to; [] allows every https address. */
+    var WEEKLY_LINKS = {
+        zoom: ['zoom.us'], instagram: ['instagram.com'], youtube: ['youtube.com', 'youtu.be'],
+        facebook: ['facebook.com', 'fb.com', 'fb.me'], quizLink: [], guestLink: []
+    };
+    var WEEKLY_OPTIONAL = ['topic', 'topicDate', 'facebook', 'quizLink', 'quizLinkText', 'guestLink', 'guestLinkText'];
+    var EXPECT_MAX = 6, EXPECT_LENGTH = 24;
+    var WEEKLY_MINUTES = 120;   /* length of the class */
+    var weekly = WEEKLY_DEFAULTS;
 
     var key = '';
 
@@ -84,11 +125,29 @@
         return new Date(Date.UTC(p.year, p.month - 1, p.day)).toISOString().slice(0, 10);
     }
 
-    /* Most recent Friday (YYYY-MM-DD) in Germany; today counts once the meeting has started (20:30). */
+    /* '20:30' + 120 minutes = '22:30' */
+    function later(time, minutes) {
+        var total = Number(time.slice(0, 2)) * 60 + Number(time.slice(3)) + minutes;
+        return String(Math.floor(total / 60)).padStart(2, '0') + ':' + String(total % 60).padStart(2, '0');
+    }
+
+    function clock(now) {
+        var p = berlin(now);
+        return later('00:00', p.hour * 60 + p.minute);
+    }
+
+    /* The Friday (YYYY-MM-DD) of the running or next weekly class. */
+    function meetingDate(now) {
+        var date = today(now), days = (12 - new Date(date + 'T00:00:00Z').getUTCDay()) % 7;
+        if (days === 0 && clock(now) >= later(weekly.start, WEEKLY_MINUTES)) days = 7;
+        return addDays(date, days);
+    }
+
+    /* Most recent Friday (YYYY-MM-DD) in Germany; today counts once the meeting has started. */
     function lastFriday(now) {
-        var p = berlin(now), date = today(now);
+        var date = today(now);
         var back = (new Date(date + 'T00:00:00Z').getUTCDay() + 2) % 7;
-        if (back === 0 && p.hour * 60 + p.minute < 20 * 60 + 30) back = 7;
+        if (back === 0 && clock(now) < weekly.start) back = 7;
         return addDays(date, -back);
     }
 
@@ -152,6 +211,51 @@
         return { event: event, errors: errors };
     }
 
+    function safeLink(value, sites) {
+        try {
+            var url = new URL(value);
+            if (url.protocol !== 'https:' || url.username || url.password) return false;
+            return !sites.length || sites.some(function (site) {
+                return url.hostname === site || url.hostname.slice(-site.length - 1) === '.' + site;
+            });
+        } catch (e) {
+            return false;
+        }
+    }
+
+    /* Returns { weekly, errors }, like validate() above. */
+    function validateWeekly(input) {
+        var value = {}, errors = {};
+        input = input || {};
+        Object.keys(WEEKLY_DEFAULTS).forEach(function (f) {
+            if (f === 'expect') return;
+            value[f] = String(input[f] == null ? '' : input[f]).replace(/\s+/g, ' ').trim();
+            if (!value[f] && WEEKLY_OPTIONAL.indexOf(f) === -1) errors[f] = 'Please fill this in.';
+            else if (value[f].length > WEEKLY_LIMITS[f]) errors[f] = 'Please keep this under ' + WEEKLY_LIMITS[f] + ' characters.';
+        });
+        Object.keys(WEEKLY_LINKS).forEach(function (f) {
+            if (!value[f] || errors[f] || safeLink(value[f], WEEKLY_LINKS[f])) return;
+            errors[f] = WEEKLY_LINKS[f].length
+                ? 'Please paste the full ' + WEEKLY_LINKS[f][0] + ' link, starting with https://'
+                : 'Please paste the full link, starting with https://';
+        });
+        ['quiz', 'guest'].forEach(function (f) {
+            if (value[f + 'Link'] && !value[f + 'LinkText']) errors[f + 'LinkText'] = 'Please enter the text for the link.';
+        });
+        if (!errors.start && !/^([01]\d|2[0-3]):[0-5]\d$/.test(value.start)) errors.start = 'Please enter a valid time.';
+        else if (!errors.start && value.start > '21:59') errors.start = 'Please choose a time before 10:00 PM.';
+        if (!value.topic || !validDate(value.topicDate)) value.topicDate = '';
+        value.expect = (Array.isArray(input.expect) ? input.expect : String(input.expect || '').split('\n')).map(function (item) {
+            return String(item).replace(/\s+/g, ' ').trim();
+        }).filter(Boolean);
+        if (!value.expect.length) errors.expect = 'Please enter at least one.';
+        else if (value.expect.length > EXPECT_MAX) errors.expect = 'Please enter ' + EXPECT_MAX + ' at most.';
+        else if (value.expect.some(function (item) { return item.length > EXPECT_LENGTH; })) {
+            errors.expect = 'Please keep each line under ' + EXPECT_LENGTH + ' characters.';
+        }
+        return { weekly: value, errors: errors };
+    }
+
     function sortEvents(events) {
         return events.slice().sort(function (a, b) {
             var x = a.date + (a.start || '00:00') + a.title, y = b.date + (b.start || '00:00') + b.title;
@@ -175,8 +279,8 @@
     function schedule(events, from, to) {
         return sortEvents(events.concat(weeklyDates(events, from, to).map(function (date) {
             return {
-                id: 'weekly-' + date, title: WEEKLY.title, type: WEEKLY.type, date: date, endDate: '',
-                start: WEEKLY.start, end: '', place: WEEKLY.place, details: '', weekly: true
+                id: 'weekly-' + date, title: weekly.title, type: 'bible', date: date, endDate: '',
+                start: weekly.start, end: '', place: weekly.place.replace(/\s*\(online\)$/i, ''), details: '', weekly: true
             };
         })));
     }
@@ -231,9 +335,9 @@
         var held = weeklyDates(events, from, addDays(from, 1200));
         var skipped = weeklyDates([], held[0], addDays(from, 1200)).filter(function (d) { return held.indexOf(d) === -1; });
         lines.push('BEGIN:VEVENT', 'UID:byu-weekly-bible-class@bethelyouthunited.com', 'DTSTAMP:' + stamp,
-            'DTSTART' + at(held[0], WEEKLY.start), 'DTEND' + at(held[0], WEEKLY_END), 'RRULE:FREQ=WEEKLY;BYDAY=FR');
-        skipped.forEach(function (date) { lines.push('EXDATE' + at(date, WEEKLY.start)); });
-        lines.push('SUMMARY:BYU ' + WEEKLY.title, 'LOCATION:' + text('Zoom (online) - ' + ZOOM), 'URL:' + ZOOM, 'END:VEVENT', 'END:VCALENDAR');
+            'DTSTART' + at(held[0], weekly.start), 'DTEND' + at(held[0], later(weekly.start, WEEKLY_MINUTES)), 'RRULE:FREQ=WEEKLY;BYDAY=FR');
+        skipped.forEach(function (date) { lines.push('EXDATE' + at(date, weekly.start)); });
+        lines.push('SUMMARY:' + text('BYU ' + weekly.title), 'LOCATION:' + text(weekly.place + ' - ' + weekly.zoom), 'URL:' + weekly.zoom, 'END:VEVENT', 'END:VCALENDAR');
         return lines.map(fold).join('\r\n') + '\r\n';
     }
 
@@ -247,6 +351,14 @@
         } catch (e) {
             return [];
         }
+    }
+
+    function parseWeekly(text) {
+        var input = {};
+        try { input = Object.assign(input, WEEKLY_DEFAULTS, JSON.parse(text)); } catch (e) { return WEEKLY_DEFAULTS; }
+        var checked = validateWeekly(input);
+        Object.keys(checked.errors).forEach(function (f) { checked.weekly[f] = WEEKLY_DEFAULTS[f]; });
+        return checked.weekly;
     }
 
     /* An empty or damaged file counts as "no recap". */
@@ -463,6 +575,9 @@
     });
     var eventsFile = publicFile('events.json', 'Update calendar', parseEvents, function (events) {
         return JSON.stringify({ events: events }, null, 2) + '\n';
+    });
+    var weeklyFile = publicFile('weekly.json', 'Update weekly section', parseWeekly, function (value) {
+        return JSON.stringify(value, null, 2) + '\n';
     });
 
     /* Login log: a table in a private repository. The page has no key of its own, so rows wait in this
@@ -696,7 +811,7 @@
         },
         /* True if another tab of this browser logged out. */
         endedElsewhere: function () { return remembered && !savedLogin(); },
-        signOut: async function () { forgetLogin(); key = ''; recapFile.forget(); eventsFile.forget(); },
+        signOut: async function () { forgetLogin(); key = ''; recapFile.forget(); eventsFile.forget(); weeklyFile.forget(); },
         getState: recapFile.load,
 
         publish: async function (input) {
@@ -767,6 +882,60 @@
             var previous = (await eventsFile.state()).previous;
             if (!previous) throw fail('There is nothing to undo.');
             return eventsFile.save(previous);
+        }
+    };
+
+    /* Time, title, place and link of the class are used by the calendar and the countdown too. */
+    function useWeekly(value) {
+        weekly = value;
+        document.dispatchEvent(new CustomEvent('byu-weekly', { detail: value }));
+        return value;
+    }
+
+    function useState(state) {
+        useWeekly(state.current);
+        return state;
+    }
+
+    window.WeeklyStore = {
+        limits: WEEKLY_LIMITS,
+        defaults: WEEKLY_DEFAULTS,
+        validate: validateWeekly,
+        meetingDate: meetingDate,
+
+        /* The topic, if it is for the running or next class; otherwise ''. */
+        topicNow: function (value) { return value.topicDate === meetingDate() ? value.topic : ''; },
+
+        /* '20:30' -> '8:30 PM' */
+        timeText: function (time) {
+            var hour = Number(time.slice(0, 2));
+            return (hour % 12 || 12) + ':' + time.slice(3) + (hour < 12 ? ' AM' : ' PM');
+        },
+
+        /* Calendar file for the class alone, or '' while byu-weekly.ics is still right. */
+        icsIfChanged: function () {
+            var same = ['title', 'start', 'place', 'zoom'].every(function (f) { return weekly[f] === WEEKLY_DEFAULTS[f]; });
+            return same ? '' : toIcs([]);
+        },
+
+        /* Public */
+        getWeekly: function () { return weeklyFile.getPublic().then(useWeekly); },
+        onChange: function (callback) {
+            weeklyFile.onChange(function (value) { callback(useWeekly(value)); });
+        },
+
+        /* Editor only; log in through RecapStore. */
+        getState: function () { return weeklyFile.load().then(useState); },
+        save: async function (input) {
+            var checked = validateWeekly(input);
+            if (Object.keys(checked.errors).length) throw invalid(checked.errors);
+            await weeklyFile.state();
+            return useState(await weeklyFile.save(checked.weekly));
+        },
+        undo: async function () {
+            var previous = (await weeklyFile.state()).previous;
+            if (!previous) throw fail('There is nothing to undo.');
+            return useState(await weeklyFile.save(previous));
         }
     };
 })();

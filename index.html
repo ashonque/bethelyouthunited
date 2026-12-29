@@ -3969,6 +3969,25 @@
             opacity: 0.72;
         }
 
+        /* Once the Facebook address is known */
+        a.byu-contact-social--fb {
+            color: #f2f5f3;
+            cursor: pointer;
+        }
+
+        a.byu-contact-social--fb .byu-contact-social-icon {
+            opacity: 1;
+        }
+
+        a.byu-contact-social--fb:hover {
+            background: rgba(59, 130, 246, 0.14);
+            border-color: rgba(59, 130, 246, 0.5);
+        }
+
+        .byu-card-link[hidden] {
+            display: none;
+        }
+
         .byu-contact-sr-only {
             position: absolute;
             width: 1px;
@@ -4173,7 +4192,7 @@
             .ticker-wrapper, .logo-circle, .logo-content { animation: none; }
         }
     </style>
-    <link rel="stylesheet" href="assets/calendar.css?v=2">
+    <link rel="stylesheet" href="assets/calendar.css?v=3">
 </head>
 <body>
 
@@ -4419,10 +4438,10 @@
                         </div>
                         <div class="byu-visit-card-body">
                             <span class="byu-visit-card-label">Friday meetings</span>
-                            <p class="byu-visit-meeting-text">Every Friday &middot; 8:30 PM (German time) &middot; online on Zoom</p>
+                            <p class="byu-visit-meeting-text">Every Friday &middot; <span data-weekly-time>8:30 PM</span> (German time) &middot; <span data-weekly-where>online on Zoom</span></p>
                         </div>
                         <div class="byu-visit-card-action">
-                            <a href="https://us06web.zoom.us/j/85421151544?pwd=TjNYd080NitrRWhwOWdwUTN1c2kyQT09" target="_blank" rel="noopener noreferrer" class="byu-visit-join-link" aria-label="Join the Friday meeting on Zoom">
+                            <a href="https://us06web.zoom.us/j/85421151544?pwd=TjNYd080NitrRWhwOWdwUTN1c2kyQT09" target="_blank" rel="noopener noreferrer" data-weekly-link="zoom" class="byu-visit-join-link" aria-label="Join the Friday meeting on Zoom">
                                 <span>Join</span>
                                 <svg class="byu-visit-join-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                                     <use href="#byu-ic-arrow-right"></use>
@@ -4596,10 +4615,10 @@
             <div class="byu-header fade-in">
                 <div class="byu-pill">
                     <svg class="byu-pill-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#byu-ic-book"></use></svg>
-                    <span>EVERY FRIDAY &middot; 8:30 PM (GERMAN TIME)</span>
+                    <span>EVERY FRIDAY &middot; <span data-weekly-time>8:30 PM</span> (GERMAN TIME)</span>
                 </div>
-                <h2 class="byu-title">This Week at BYU</h2>
-                <p class="byu-subtitle">Stay updated with our weekly Bible class topics, quizzes and special announcements.</p>
+                <h2 class="byu-title" data-weekly="heading">This Week at BYU</h2>
+                <p class="byu-subtitle" data-weekly="subtitle">Stay updated with our weekly Bible class topics, quizzes and special announcements.</p>
             </div>
 
             <div class="byu-weekly-grid">
@@ -4619,10 +4638,10 @@
                             <span class="byu-date-month" data-byu-month>PM</span>
                         </div>
                         <h3 class="byu-featured-title">
-                            <span>Weekly Bible Class</span>
+                            <span data-weekly="title">Weekly Bible Class</span>
                             <svg class="byu-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#byu-ic-book"></use></svg>
                         </h3>
-                        <p class="byu-featured-desc">Join us this Friday for an engaging Bible study session. Grow in knowledge, ask questions and deepen your faith together as a family.</p>
+                        <p class="byu-featured-desc" data-weekly="description">Join us this Friday for an engaging Bible study session. Grow in knowledge, ask questions and deepen your faith together as a family.</p>
                     </div>
 
                     <ul class="byu-details">
@@ -4632,7 +4651,7 @@
                             </span>
                             <div class="byu-detail-body">
                                 <span class="byu-detail-label">When</span>
-                                <span class="byu-detail-value">Friday, 8:30 PM (German time)</span>
+                                <span class="byu-detail-value">Friday, <span data-weekly-time>8:30 PM</span> (German time)</span>
                             </div>
                         </li>
                         <li class="byu-detail">
@@ -4641,7 +4660,7 @@
                             </span>
                             <div class="byu-detail-body">
                                 <span class="byu-detail-label">Where</span>
-                                <span class="byu-detail-value">Zoom (online)</span>
+                                <span class="byu-detail-value" data-weekly="place">Zoom (online)</span>
                             </div>
                         </li>
                         <li class="byu-detail">
@@ -4650,14 +4669,14 @@
                             </span>
                             <div class="byu-detail-body">
                                 <span class="byu-detail-label">Topic</span>
-                                <span class="byu-detail-value">To be announced</span>
+                                <span class="byu-detail-value" data-weekly-topic>To be announced</span>
                             </div>
                         </li>
                     </ul>
 
                     <div class="byu-expect">
                         <div class="byu-expect-label">WHAT TO EXPECT</div>
-                        <div class="byu-chips">
+                        <div class="byu-chips" data-weekly-expect>
                             <span class="byu-chip">
                                 <svg class="byu-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#byu-ic-book"></use></svg>
                                 <span>Bible Study</span>
@@ -4682,7 +4701,7 @@
                     </div>
 
                     <div class="byu-actions">
-                        <a href="https://us06web.zoom.us/j/85421151544?pwd=TjNYd080NitrRWhwOWdwUTN1c2kyQT09" target="_blank" rel="noopener noreferrer" class="byu-btn byu-btn--zoom">
+                        <a href="https://us06web.zoom.us/j/85421151544?pwd=TjNYd080NitrRWhwOWdwUTN1c2kyQT09" target="_blank" rel="noopener noreferrer" class="byu-btn byu-btn--zoom" data-weekly-link="zoom">
                             <svg class="byu-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#byu-ic-video"></use></svg>
                             <span>Join Zoom Meeting</span>
                         </a>
@@ -4699,10 +4718,10 @@
                             <svg class="byu-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#byu-ic-target"></use></svg>
                         </div>
                         <div class="byu-info-body">
-                            <h3 class="byu-info-title">Bible Quiz</h3>
-                            <p class="byu-info-text">Test your knowledge! Our interactive Bible quiz sessions are a fun way to learn and grow. Stay tuned for this week's quiz topic.</p>
-                            <a href="https://www.instagram.com/bethel_youth_united/" target="_blank" rel="noopener noreferrer" class="byu-card-link byu-card-link--amber">
-                                <span>Quiz details</span>
+                            <h3 class="byu-info-title" data-weekly="quizTitle">Bible Quiz</h3>
+                            <p class="byu-info-text" data-weekly="quizText">Test your knowledge! Our interactive Bible quiz sessions are a fun way to learn and grow. Stay tuned for this week's quiz topic.</p>
+                            <a href="https://www.instagram.com/bethel_youth_united/" target="_blank" rel="noopener noreferrer" class="byu-card-link byu-card-link--amber" data-weekly-link="quizLink">
+                                <span data-weekly="quizLinkText">Quiz details</span>
                                 <svg class="byu-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#byu-ic-arrow-right"></use></svg>
                             </a>
                         </div>
@@ -4713,10 +4732,10 @@
                             <svg class="byu-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#byu-ic-mic"></use></svg>
                         </div>
                         <div class="byu-info-body">
-                            <h3 class="byu-info-title">Special Guest</h3>
-                            <p class="byu-info-text">We sometimes invite guest speakers to share testimonies and teachings. Follow our Instagram for announcements about upcoming guests.</p>
-                            <a href="https://www.youtube.com/@BethelYouthUnited" target="_blank" rel="noopener noreferrer" class="byu-card-link byu-card-link--green">
-                                <span>See past guests</span>
+                            <h3 class="byu-info-title" data-weekly="guestTitle">Special Guest</h3>
+                            <p class="byu-info-text" data-weekly="guestText">We sometimes invite guest speakers to share testimonies and teachings. Follow our Instagram for announcements about upcoming guests.</p>
+                            <a href="https://www.youtube.com/@BethelYouthUnited" target="_blank" rel="noopener noreferrer" class="byu-card-link byu-card-link--green" data-weekly-link="guestLink">
+                                <span data-weekly="guestLinkText">See past guests</span>
                                 <svg class="byu-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#byu-ic-arrow-right"></use></svg>
                             </a>
                         </div>
@@ -4727,19 +4746,19 @@
                             <svg class="byu-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#byu-ic-megaphone"></use></svg>
                         </div>
                         <div class="byu-info-body">
-                            <h3 class="byu-info-title">Follow us for updates</h3>
-                            <p class="byu-info-text">Get the latest weekly topics, quiz alerts and guest announcements on our social media.</p>
+                            <h3 class="byu-info-title" data-weekly="followTitle">Follow us for updates</h3>
+                            <p class="byu-info-text" data-weekly="followText">Get the latest weekly topics, quiz alerts and guest announcements on our social media.</p>
                             <div class="byu-social-row">
-                                <a href="https://www.instagram.com/bethel_youth_united/" target="_blank" rel="noopener noreferrer" class="byu-social">
+                                <a href="https://www.instagram.com/bethel_youth_united/" target="_blank" rel="noopener noreferrer" data-weekly-link="instagram" class="byu-social">
                                     <svg class="byu-icon byu-social-icon--ig" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#byu-ic-instagram"></use></svg>
                                     <span>Instagram</span>
                                 </a>
-                                <a href="https://www.youtube.com/@BethelYouthUnited" target="_blank" rel="noopener noreferrer" class="byu-social">
+                                <a href="https://www.youtube.com/@BethelYouthUnited" target="_blank" rel="noopener noreferrer" data-weekly-link="youtube" class="byu-social">
                                     <svg class="byu-icon byu-social-icon--yt" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#byu-ic-youtube"></use></svg>
                                     <span>YouTube</span>
                                 </a>
-                                <!-- TODO: Facebook URL needed -->
-                                <span class="byu-social is-pending" title="Facebook page coming soon">
+                                <!-- Becomes a link once the Facebook address is entered in the editor -->
+                                <span data-weekly-facebook class="byu-social is-pending" title="Facebook page coming soon">
                                     <svg class="byu-icon byu-social-icon--fb" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#byu-ic-facebook"></use></svg>
                                     <span>Facebook<span class="byu-sr-only"> (coming soon)</span></span>
                                 </span>
@@ -4755,8 +4774,8 @@
                         <svg class="byu-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#byu-ic-book"></use></svg>
                     </div>
                     <div class="byu-recap-copy">
-                        <h3 class="byu-recap-title">Friday Recap</h3>
-                        <p class="byu-recap-text">Missed last Friday? Read a short summary of what we shared.</p>
+                        <h3 class="byu-recap-title" data-weekly="recapTitle">Friday Recap</h3>
+                        <p class="byu-recap-text" data-weekly="recapText">Missed last Friday? Read a short summary of what we shared.</p>
                     </div>
                 </div>
                 <a href="friday-recap/" class="byu-btn byu-recap-btn">
@@ -4785,13 +4804,13 @@
                         <img src="img/event-weekly.webp" width="1200" height="672" loading="lazy" decoding="async" alt="Young people gathered on a Friday Zoom video call with an open Bible and tea on a warm wooden table">
                         <span class="byu-media-chip">
                             <svg class="byu-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#byu-ic-video"></use></svg>
-                            <span>Online &middot; Zoom</span>
+                            <span data-weekly-where>Online &middot; Zoom</span>
                         </span>
                     </div>
                     <div class="byu-event-body">
                         <span class="byu-badge byu-badge--green">
                             <svg class="byu-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#byu-ic-calendar"></use></svg>
-                            <span>Every Friday &middot; 8:30 PM German time</span>
+                            <span>Every Friday &middot; <span data-weekly-time>8:30 PM</span> German time</span>
                         </span>
                         <h3 class="byu-event-title">Weekly Youth Meetings</h3>
                         <p class="byu-event-desc">Join us every Friday for dynamic worship, relevant biblical teaching and authentic fellowship. Experience God's presence as we gather together as a family.</p>
@@ -4810,7 +4829,7 @@
                             </li>
                         </ul>
                         <div class="byu-actions">
-                            <a href="https://us06web.zoom.us/j/85421151544?pwd=TjNYd080NitrRWhwOWdwUTN1c2kyQT09" target="_blank" rel="noopener noreferrer" class="byu-btn byu-btn--zoom">
+                            <a href="https://us06web.zoom.us/j/85421151544?pwd=TjNYd080NitrRWhwOWdwUTN1c2kyQT09" target="_blank" rel="noopener noreferrer" class="byu-btn byu-btn--zoom" data-weekly-link="zoom">
                                 <svg class="byu-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#byu-ic-video"></use></svg>
                                 <span>Join Zoom Meeting</span>
                             </a>
@@ -5090,21 +5109,21 @@
                     <div class="byu-contact-follow">
                         <p class="byu-contact-follow-label">Follow us</p>
                         <div class="byu-contact-socials">
-                            <a href="https://www.instagram.com/bethel_youth_united/" target="_blank" rel="noopener noreferrer" class="byu-contact-social byu-contact-social--ig">
+                            <a href="https://www.instagram.com/bethel_youth_united/" target="_blank" rel="noopener noreferrer" data-weekly-link="instagram" class="byu-contact-social byu-contact-social--ig">
                                 <svg class="byu-contact-social-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                                     <use href="#byu-ic-instagram"></use>
                                 </svg>
                                 <span>Instagram</span>
                             </a>
-                            <a href="https://www.youtube.com/@BethelYouthUnited" target="_blank" rel="noopener noreferrer" class="byu-contact-social byu-contact-social--yt">
+                            <a href="https://www.youtube.com/@BethelYouthUnited" target="_blank" rel="noopener noreferrer" data-weekly-link="youtube" class="byu-contact-social byu-contact-social--yt">
                                 <svg class="byu-contact-social-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                                     <rect x="2" y="5" width="20" height="14" rx="4" fill="#ff2e2e"/>
                                     <path d="M10 9.25l5.25 2.75L10 14.75z" fill="#ffffff"/>
                                 </svg>
                                 <span>YouTube</span>
                             </a>
-                            <!-- TODO: Facebook URL needed -->
-                            <span class="byu-contact-social byu-contact-social--fb" title="Facebook page coming soon">
+                            <!-- Becomes a link once the Facebook address is entered in the editor -->
+                            <span data-weekly-facebook class="byu-contact-social byu-contact-social--fb" title="Facebook page coming soon">
                                 <svg class="byu-contact-social-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                                     <circle cx="12" cy="12" r="10" fill="#3b82f6"/>
                                     <path d="M15.1 8.4h-1.6c-.8 0-1 .4-1 1.1v1.4h2.5l-.35 2.5h-2.15v6.4h-2.6v-6.4H7.9v-2.5h2v-1.7c0-2 1.2-3.2 3.1-3.2.9 0 1.7.1 2.1.15v2.25z" fill="#ffffff"/>
@@ -5125,13 +5144,13 @@
                 <h3>Bethel Youth United</h3>
                 <p>Empowering the next generation to live out their faith with passion and purpose. Join us as we grow together in Christ and make an impact on the world.</p>
                 <div class="social-links" style="margin-top:1.5rem;">
-                    <a href="https://www.instagram.com/bethel_youth_united/" target="_blank" rel="noopener noreferrer" class="social-link-animated social-instagram" aria-label="Instagram">
+                    <a href="https://www.instagram.com/bethel_youth_united/" target="_blank" rel="noopener noreferrer" data-weekly-link="instagram" class="social-link-animated social-instagram" aria-label="Instagram">
                         <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 100 12.324 6.162 6.162 0 000-12.324zM12 16a4 4 0 110-8 4 4 0 010 8zm6.406-11.845a1.44 1.44 0 100 2.881 1.44 1.44 0 000-2.881z"/></svg>
                     </a>
-                    <a href="https://www.youtube.com/@BethelYouthUnited" target="_blank" rel="noopener noreferrer" class="social-link-animated social-youtube" aria-label="YouTube">
+                    <a href="https://www.youtube.com/@BethelYouthUnited" target="_blank" rel="noopener noreferrer" data-weekly-link="youtube" class="social-link-animated social-youtube" aria-label="YouTube">
                         <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
                     </a>
-                    <a href="#" class="social-link-animated social-facebook" aria-label="Facebook">
+                    <a href="#" data-weekly-facebook class="social-link-animated social-facebook" aria-label="Facebook">
                         <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
                     </a>
                 </div>
@@ -5413,14 +5432,18 @@
                 return new Date(exact);
             }
 
+            /* Start of the class; weekly.json can change it. */
+            let startHour = 20;
+            let startMinute = 30;
+
             function makeFridayWindow(year, month, day) {
                 const cal = new Date(Date.UTC(year, month - 1, day));
                 const y = cal.getUTCFullYear();
                 const m = cal.getUTCMonth() + 1;
                 const d = cal.getUTCDate();
                 return {
-                    start: berlinWallToDate(y, m, d, 20, 30),
-                    end: berlinWallToDate(y, m, d, 22, 30)
+                    start: berlinWallToDate(y, m, d, startHour, startMinute),
+                    end: berlinWallToDate(y, m, d, startHour + 2, startMinute)
                 };
             }
 
@@ -5495,6 +5518,11 @@
 
             updateMeetingDisplay();
             setInterval(updateMeetingDisplay, 30000);
+            document.addEventListener('byu-weekly', function (e) {
+                startHour = Number(e.detail.start.slice(0, 2));
+                startMinute = Number(e.detail.start.slice(3));
+                updateMeetingDisplay();
+            });
 
             const prefillLinks = document.querySelectorAll('[data-byu-prefill]');
             const prefillValues = [];
@@ -5680,7 +5708,8 @@
             });
         })();
     </script>
-    <script defer src="assets/recap-store.js?v=11"></script>
-    <script defer src="assets/calendar.js?v=2"></script>
+    <script defer src="assets/recap-store.js?v=12"></script>
+    <script defer src="assets/weekly.js?v=1"></script>
+    <script defer src="assets/calendar.js?v=3"></script>
 </body>
 </html>

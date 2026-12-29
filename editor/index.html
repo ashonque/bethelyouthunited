@@ -22,8 +22,9 @@
     <link rel="manifest" href="../site.webmanifest">
     <link rel="shortcut icon" href="../favicon.ico">
 
-    <link rel="stylesheet" href="../assets/recap.css?v=11">
-    <link rel="stylesheet" href="../assets/calendar.css?v=2">
+    <link rel="stylesheet" href="../assets/recap.css?v=12">
+    <link rel="stylesheet" href="../assets/calendar.css?v=3">
+    <link rel="stylesheet" href="../assets/weekly-editor.css?v=1">
 </head>
 <body class="rcp-body">
 
@@ -118,6 +119,7 @@
             <div class="cal-tabs" role="tablist" aria-label="Editor sections">
                 <button id="tab-recap" type="button" role="tab" class="cal-tab" aria-selected="true" aria-controls="panel-recap" tabindex="0">Recap edit</button>
                 <button id="tab-calendar" type="button" role="tab" class="cal-tab" aria-selected="false" aria-controls="panel-calendar" tabindex="-1">Calendar edit</button>
+                <button id="tab-weekly" type="button" role="tab" class="cal-tab" aria-selected="false" aria-controls="panel-weekly" tabindex="-1">Weekly edit</button>
             </div>
 
             <div id="panel-recap" role="tabpanel" aria-labelledby="tab-recap">
@@ -136,7 +138,7 @@
                             <div class="rcp-field">
                                 <label for="f-date" class="rcp-label">Friday date</label>
                                 <input id="f-date" name="date" type="date" class="rcp-input" required aria-describedby="hint-date">
-                                <p id="hint-date" class="rcp-hint">Choose the Friday of the meeting (today counts after 8:30 PM German time).</p>
+                                <p id="hint-date" class="rcp-hint">Choose the Friday of the meeting (today counts once the meeting has started).</p>
                                 <p id="err-date" class="rcp-field-error" hidden></p>
                             </div>
 
@@ -348,6 +350,37 @@
                     <div id="cal-preview-container"></div>
                 </section>
             </div>
+
+            <!-- Filled by weekly-editor.js -->
+            <div id="panel-weekly" role="tabpanel" aria-labelledby="tab-weekly" hidden>
+                <div id="weekly-status" class="rcp-banner rcp-banner--status" role="status" aria-live="polite" tabindex="-1" hidden></div>
+                <div id="weekly-error" class="rcp-banner rcp-banner--error" role="alert" hidden></div>
+
+                <div class="rcp-editor-grid">
+                    <div class="rcp-editor-col">
+                        <div class="rcp-card rcp-card--gold rcp-panel">
+                            <div class="rcp-panel-head">
+                                <h2 class="rcp-panel-title">This Week at BYU</h2>
+                            </div>
+                            <form id="weekly-form" class="rcp-form" novalidate>
+                                <div id="weekly-fields"></div>
+                                <div class="rcp-form-actions">
+                                    <button id="weekly-save" type="submit" class="rcp-btn rcp-btn--primary">Save changes</button>
+                                    <button id="weekly-undo" type="button" class="rcp-btn rcp-btn--outline" hidden>Undo last change</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+
+                    <div class="rcp-preview-col">
+                        <div class="rcp-preview-label-row">
+                            <span class="rcp-preview-eyebrow">Live preview</span>
+                            <span class="rcp-preview-note">Updates as you type</span>
+                        </div>
+                        <div id="weekly-preview" class="wk-preview"></div>
+                    </div>
+                </div>
+            </div>
         </section>
     </main>
 
@@ -411,10 +444,11 @@
         <p>&copy; 2026 Bethel Youth United &middot; <a href="../index.html">Back to site</a> &middot; <a href="../friday-recap/">Friday Recap</a></p>
     </footer>
 
-    <script src="../assets/recap-store.js?v=11"></script>
-    <script src="../assets/recap-page.js?v=11"></script>
-    <script src="../assets/recap-editor.js?v=11"></script>
-    <script src="../assets/calendar.js?v=2"></script>
-    <script src="../assets/calendar-editor.js?v=2"></script>
+    <script src="../assets/recap-store.js?v=12"></script>
+    <script src="../assets/recap-page.js?v=12"></script>
+    <script src="../assets/recap-editor.js?v=12"></script>
+    <script src="../assets/calendar.js?v=3"></script>
+    <script src="../assets/calendar-editor.js?v=3"></script>
+    <script src="../assets/weekly-editor.js?v=1"></script>
 </body>
 </html>

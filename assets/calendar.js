@@ -1157,6 +1157,7 @@
         var api = {
             setEvents: function (nextEvents) {
                 savedEvents = normalizeEvents(nextEvents);
+                hasEvents = true;
 
                 if (selectedDate) {
                     var selDate = parseIso(selectedDate);
@@ -1232,6 +1233,12 @@
         renderMonth();
         renderDayPanel();
         renderUpcoming(false);
+
+        /* The time, title or place of the weekly class was changed. */
+        var hasEvents = false;
+        document.addEventListener('byu-weekly', function () {
+            if (hasEvents) api.setEvents(savedEvents);
+        });
 
         return api;
     }

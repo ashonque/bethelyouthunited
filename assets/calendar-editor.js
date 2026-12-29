@@ -1,6 +1,6 @@
 /* Calendar Editor controller.
  *
- * Manages the Friday Recap / Calendar tab bar and the Calendar editor panel.
+ * Manages the Recap / Calendar / Weekly tab bar and the Calendar editor panel.
  * Talks exclusively to window.EventStore and renders visitor preview via window.ByuCalendar.
  * All dynamic data uses textContent / .value only. No inline styles.
  */
@@ -110,8 +110,8 @@
         var tabCalendar = document.getElementById('tab-calendar');
         var panelRecap = document.getElementById('panel-recap');
         var tabList = tabRecap ? tabRecap.parentElement : null;
-        var tabs = [tabRecap, tabCalendar];
-        var panels = [panelRecap, panelCalendar];
+        var tabs = [tabRecap, tabCalendar, document.getElementById('tab-weekly')];
+        var panels = [panelRecap, panelCalendar, document.getElementById('panel-weekly')];
 
         /* Banners */
         var calStatus = document.getElementById('cal-status');
@@ -211,11 +211,10 @@
         }
 
         if (tabRecap && tabCalendar) {
-            tabRecap.addEventListener('click', function () {
-                activateTab(0, false);
-            });
-            tabCalendar.addEventListener('click', function () {
-                activateTab(1, false);
+            tabs.forEach(function (tab, i) {
+                tab.addEventListener('click', function () {
+                    activateTab(i, false);
+                });
             });
             if (tabList) {
                 tabList.addEventListener('keydown', function (e) {

@@ -304,7 +304,7 @@
 
             var text = document.createElement('p');
             text.className = 'rcp-state-text';
-            text.textContent = 'We have not shared a summary yet. Check back after our next meeting, or join us this Friday at 8:30 PM.';
+            text.textContent = 'We have not shared a summary yet. Check back after our next meeting, or join us this Friday.';
 
             card.appendChild(iconWrap);
             card.appendChild(title);
