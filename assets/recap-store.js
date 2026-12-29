@@ -436,6 +436,178 @@
         return JSON.stringify({ events: events }, null, 2) + '\n';
     });
 
+    /* Login log: a table in a private repository. The page has no key of its own, so rows wait in this
+       browser until a working key can save them. Keys and ID numbers are never part of a row.
+       Row: { id, at: time in ms, name, result, seconds: time in the editor, or null } */
+    var LoginLog = (function () {
+        var FILE = 'https://api.github.com/repos/ashonque/bethelyouthunited-editor-log/contents/editorlogin.md';
+        var HEAD = '| Date | Time | Name | Result | Time spent |\n| --- | --- | --- | --- | --- |\n';
+        var WAITING = 'byu-login-log';
+        var SAVE_EVERY = 5 * 60000;
+        var memory = [];        /* used if this browser does not allow storage */
+        var session = null;     /* row of the current login */
+        var timer = 0, countedAt = 0, savedAt = 0, wasVisible = false;
+        var queue = Promise.resolve();
+
+        function waiting() {
+            try {
+                var rows = JSON.parse(localStorage.getItem(WAITING));
+                return Array.isArray(rows) ? rows : [];
+            } catch (e) {
+                return memory;
+            }
+        }
+
+        function setWaiting(rows) {
+            memory = rows.slice(-100);
+            try { localStorage.setItem(WAITING, JSON.stringify(memory)); } catch (e) { /* memory only */ }
+        }
+
+        function keep(row) {
+            setWaiting(waiting().filter(function (r) { return r.id !== row.id; }).concat(row));
+        }
+
+        function newRow(name, result, seconds) {
+            name = name.replace(/github_pat_\S*/gi, '(key)');   /* pasted into the wrong field */
+            return { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), at: Date.now(), name: name, result: result, seconds: seconds };
+        }
+
+        function duration(seconds) {
+            var s = Math.round(seconds), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
+            return (h ? h + ' h ' : '') + (h || m ? m + ' min ' : '') + s % 60 + ' s';
+        }
+
+        /* Typed text must not turn into links, pictures or extra columns. */
+        function plain(text) {
+            return String(text).replace(/\s+/g, ' ').replace(/[^\p{L}\p{M}\p{N} .'\u2019-]/gu, function (ch) {
+                return '&#' + ch.codePointAt(0) + ';';
+            });
+        }
+
+        function line(row) {
+            var when = new Date(row.at).toLocaleString('sv-SE', { timeZone: 'Europe/Berlin' }).split(' ');
+            return '| ' + [when[0], when[1], plain(row.name), row.result, row.seconds === null ? '\u2013' : duration(row.seconds)].join(' | ') +
+                ' <!--' + row.id + '--> |';
+        }
+
+        function merge(text, rows) {
+            rows.forEach(function (row) {
+                var lines = text.split('\n');
+                var found = lines.findIndex(function (l) { return l.indexOf('<!--' + row.id + '-->') !== -1; });
+                if (found !== -1) {
+                    lines[found] = line(row);
+                    text = lines.join('\n');
+                } else {
+                    if (text.indexOf(HEAD) === -1) text = text.replace(/\n*$/, '\n\n') + HEAD;
+                    text = text.replace(HEAD, function () { return HEAD + line(row) + '\n'; });
+                }
+            });
+            return text;
+        }
+
+        async function ask(withKey, method, body) {
+            var response = await fetch(FILE + (body ? '' : '?ref=' + BRANCH + '&t=' + Date.now()), {
+                method: method,
+                headers: { 'Accept': 'application/vnd.github+json', 'Authorization': 'Bearer ' + withKey, 'X-GitHub-Api-Version': '2022-11-28' },
+                body: body ? JSON.stringify(body) : undefined,
+                cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer'
+            });
+            if (response.ok) return response.json();
+            throw fail('The login log could not be saved.', response.status === 409 ? 'conflict' : 'log');
+        }
+
+        async function push(withKey) {
+            var rows = waiting();
+            if (!rows.length) return;
+            for (var tries = 0; ; tries++) {
+                var file = await ask(withKey, 'GET');
+                /* GitHub leaves out the content of very big files; never overwrite in that case. */
+                if (file.encoding !== 'base64') throw fail('The login log is too big.', 'log');
+                var text = fromBase64(file.content), next = merge(text, rows);
+                try {
+                    if (next !== text) {
+                        await ask(withKey, 'PUT', {
+                            message: 'Update login log', content: toBase64(next), sha: file.sha,
+                            branch: BRANCH, committer: AUTHOR, author: AUTHOR
+                        });
+                    }
+                    break;
+                } catch (err) {
+                    if (err.code !== 'conflict' || tries === 3) throw err;
+                }
+            }
+            /* Keep rows that are new or changed since, and the running one. */
+            var saved = rows.map(function (r) { return JSON.stringify(r); });
+            setWaiting(waiting().filter(function (r) {
+                return (session && r.id === session.id) || saved.indexOf(JSON.stringify(r)) === -1;
+            }));
+        }
+
+        function save(withKey) {
+            savedAt = Date.now();
+            queue = queue.catch(function () {}).then(function () { return push(withKey); });
+            return queue;
+        }
+
+        /* Counts only the time in which the editor is visible; a sleeping computer does not count. */
+        function count() {
+            var now = Date.now();
+            if (wasVisible) session.seconds += Math.min(now - countedAt, 30000) / 1000;
+            wasVisible = !document.hidden;
+            countedAt = now;
+            keep(session);
+        }
+
+        function tick() {
+            if (!session) return;
+            var before = session.seconds;
+            count();
+            var pause = document.hidden ? 60000 : SAVE_EVERY;
+            if (session.seconds !== before && Date.now() - savedAt >= pause) save(key).catch(function () {});
+        }
+        document.addEventListener('visibilitychange', tick);
+
+        function stop() {
+            if (!session) return;
+            count();
+            session = null;
+            clearInterval(timer);
+        }
+        window.addEventListener('pagehide', function () { if (session) count(); });
+
+        return {
+            /* After a login. The result tells whether the log could be saved. */
+            start: function (name) {
+                stop();
+                session = newRow(name, 'Logged in', 0);
+                countedAt = Date.now();
+                wasVisible = !document.hidden;
+                keep(session);
+                timer = setInterval(tick, 15000);
+                return save(key);
+            },
+
+            /* Call before signing out. */
+            end: function () {
+                if (!session) return Promise.resolve();
+                stop();
+                return save(key);
+            },
+
+            /* The key stopped working: the row waits for the next login. */
+            lost: stop,
+
+            /* A login that did not work. If the key itself is good, it is saved at once. */
+            failed: function (name, code, typedKey) {
+                var results = { id: 'Wrong ID number', key: 'Wrong key', denied: 'Key without permission' };
+                keep(newRow(name, results[code] || 'Could not connect', null));
+                typedKey = String(typedKey || '').trim();
+                if (code === 'id' && KEY_FORMAT.test(typedKey)) save(typedKey).catch(function () {});
+            }
+        };
+    })();
+    window.LoginLog = LoginLog;
+
     window.RecapStore = {
         limits: LIMITS,
         lastFriday: lastFriday,
@@ -449,9 +621,10 @@
         signIn: async function (id, value) {
             id = String(id || '').replace(/\s/g, '');
             value = String(value || '').trim();
-            if (!id) throw fail('Please enter your ID number.', 'id');
+            if (!id) throw fail('Please enter your ID number.', 'empty-id');
+            if (!value) throw fail('Please enter your recap key.', 'empty-key');
             if (!KEY_FORMAT.test(value)) {
-                throw fail('This does not look like a recap key. It starts with \u201Cgithub_pat_\u201D.');
+                throw fail('This does not look like a recap key. It starts with \u201Cgithub_pat_\u201D.', 'key');
             }
             if (!(await idIsRight(id))) throw fail('This ID number is not right.', 'id');
             key = value;
@@ -460,7 +633,7 @@
                 await github('git/blobs', 'POST', { content: 'check' });
             } catch (err) {
                 key = '';
-                throw err.code === 'login' ? fail('This key is wrong, expired or was cancelled.') : err;
+                throw err.code === 'login' ? fail('This key is wrong, expired or was cancelled.', 'key') : err;
             }
         },
         signOut: async function () { key = ''; recapFile.forget(); eventsFile.forget(); },

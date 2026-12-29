@@ -1295,3 +1295,5 @@ footer a {
 .rcp-eye[aria-pressed="true"] .rcp-eye-slash { display: none; }
 
 .rcp-user-info strong { overflow-wrap: anywhere; }
+
+.rcp-log-note { margin: 0 0 1rem; font-size: 0.875rem; line-height: 1.5; color: #e6b85c; }

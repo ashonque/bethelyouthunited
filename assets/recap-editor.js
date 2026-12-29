@@ -132,6 +132,7 @@
         var loginBtn = document.getElementById('login-btn');
         var loginName = document.getElementById('login-name');
         var userName = document.getElementById('user-name');
+        var logNote = document.getElementById('log-note');
         var loginId = document.getElementById('login-id');
         var loginKey = document.getElementById('login-key');
         var loginError = document.getElementById('login-error');
@@ -453,6 +454,7 @@
 
         function handleSessionLoss() {
             preserveDraftOnRelogin = true;
+            window.LoginLog.lost();
             closeDialog(publishDialog);
             closeDialog(undoDialog);
             closeDialog(deleteDialog);
@@ -546,11 +548,16 @@
                     loginId.value = '';
                     loginKey.value = '';
                     userName.textContent = name;
+                    logNote.hidden = true;
+                    window.LoginLog.start(name).catch(function () { logNote.hidden = false; });
                     enterEditor();
                 })
                 .catch(function (err) {
                     showLoginError(err && err.message ? err.message : 'Could not log in.');
-                    if (err && err.code === 'id') loginId.select();
+                    var code = err && err.code;
+                    if (code === 'id' || code === 'empty-id') loginId.select();
+                    if (code === 'empty-key') loginKey.focus();
+                    if (code !== 'empty-id' && code !== 'empty-key') window.LoginLog.failed(name, code, loginKey.value);
                 })
                 .finally(function () {
                     loginBtn.disabled = false;
@@ -561,6 +568,7 @@
         logoutBtn.addEventListener('click', function () {
             if (isBusy) return;
             setBusy(true);
+            window.LoginLog.end().catch(function () {});
             store.signOut()
                 .then(function () {
                     preserveDraftOnRelogin = false;
