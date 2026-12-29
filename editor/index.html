@@ -4,8 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
     <title>Recap Editor | Bethel Youth United</title>
-    <meta name="description" content="Demo editor for the Bethel Youth United Friday Recap page.">
+    <meta name="description" content="Editor for the Bethel Youth United Friday Recap page.">
     <meta name="robots" content="noindex, nofollow">
+    <meta name="referrer" content="no-referrer">
+    <!-- This page handles keys: it runs only its own files and talks only to GitHub. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; connect-src https://api.github.com; manifest-src 'self'; base-uri 'none'; form-action 'none'">
     <meta name="theme-color" content="#0e100f">
 
     <link rel="icon" href="../favicon.ico" sizes="any">
@@ -23,20 +26,10 @@
 </head>
 <body class="rcp-body">
 
-    <div class="rcp-demo-bar" role="note">
-        <div class="rcp-demo-bar-inner">
-            <svg class="rcp-demo-bar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-                <circle cx="12" cy="12" r="9.5"/>
-                <path d="M12 8v4.5M12 16h.01"/>
-            </svg>
-            <span>Demo: recaps are saved only in this browser. Nothing is published to other visitors yet.</span>
-        </div>
-    </div>
-
     <header class="rcp-header">
         <div class="rcp-header-inner">
             <a href="../index.html" class="rcp-brand">Bethel Youth United</a>
-            <a href="../friday-recap/" class="rcp-back-link">
+            <a href="../friday-recap/" class="rcp-back-link" target="_blank" rel="noopener">
                 <svg class="rcp-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
                     <path d="M2 5.5A2.5 2.5 0 0 1 4.5 3H10a2 2 0 0 1 2 2v14.5a1.5 1.5 0 0 0-1.5-1.5H4.5A2.5 2.5 0 0 0 2 20.5z"/>
                     <path d="M22 5.5A2.5 2.5 0 0 0 19.5 3H14a2 2 0 0 0-2 2v14.5a1.5 1.5 0 0 1 1.5-1.5h6a2.5 2.5 0 0 1 2.5 2.5z"/>
@@ -69,18 +62,14 @@
 
                 <form id="login-form" class="rcp-login-form" novalidate>
                     <div class="rcp-field">
-                        <label for="login-email" class="rcp-label">Email</label>
-                        <input id="login-email" class="rcp-input" type="email" value="demo@example.com" disabled>
+                        <label for="login-key" class="rcp-label">Your recap key</label>
+                        <!-- The name lets password managers offer to remember the key. -->
+                        <input type="text" name="username" value="friday-recap" autocomplete="username" hidden>
+                        <input id="login-key" name="password" class="rcp-input" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" maxlength="300" required aria-describedby="hint-key">
+                        <p id="hint-key" class="rcp-hint">Paste the key you got from the site owner. Keep it private, like a password.</p>
                     </div>
 
-                    <div class="rcp-field">
-                        <label for="login-password" class="rcp-label">Password</label>
-                        <input id="login-password" class="rcp-input" type="password" placeholder="No password needed in the demo" disabled>
-                    </div>
-
-                    <p class="rcp-login-note">Please don't enter a real password here.</p>
-
-                    <button id="login-btn" type="submit" class="rcp-btn rcp-btn--primary">Enter demo</button>
+                    <button id="login-btn" type="submit" class="rcp-btn rcp-btn--primary">Log in</button>
                 </form>
             </div>
         </section>
@@ -90,7 +79,7 @@
             <div class="rcp-editor-top">
                 <div class="rcp-user-info">
                     <span class="rcp-user-dot" aria-hidden="true"></span>
-                    <span>Logged in as <strong id="editor-user">demo@example.com</strong></span>
+                    <span>Logged in until you close or reload this page</span>
                 </div>
                 <button id="logout-btn" type="button" class="rcp-btn rcp-btn--ghost">Log out</button>
             </div>
@@ -157,7 +146,7 @@
                             <div class="rcp-field">
                                 <label for="f-photo" class="rcp-label">Photo <span class="rcp-optional">(optional)</span></label>
                                 <input id="f-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" class="rcp-file-input" aria-describedby="hint-photo">
-                                <p id="hint-photo" class="rcp-hint">Only use photos where everyone shown has agreed. Take extra care with anyone under 18.</p>
+                                <p id="hint-photo" class="rcp-hint">Only use photos where everyone shown has agreed. Take extra care with anyone under 18. Photos stay in a public history even after the recap is replaced.</p>
                                 <p id="err-photo" class="rcp-field-error" hidden></p>
 
                                 <div id="photo-thumb-box" class="rcp-thumb-box" hidden>

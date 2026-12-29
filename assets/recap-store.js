@@ -1,29 +1,29 @@
 /* Friday Recap storage.
  *
- * DEMO VERSION: everything is kept in this browser only (localStorage).
- * Nothing is sent anywhere, and there is no real login.
- * The pages only talk to window.RecapStore, so the real storage can replace
- * this file later without changing them. Every method returns a Promise.
+ * The recap is one public file, recap.json, in its own GitHub repository.
+ * Visitors read it without logging in. Writers save it with a GitHub key that
+ * works for that repository only; GitHub itself checks the key on every save.
+ * The key is kept in memory only and is sent to api.github.com only.
  *
  * Recap: { date:'YYYY-MM-DD', topic, passage, summary, verse, photo, publishedAt }
  */
 (function () {
     'use strict';
 
-    var KEY = 'byu-recap-demo-v1';
-    var SESSION = 'byu-recap-demo-session';
+    var REPO = 'ashonque/friday-recap';
+    var FILE = 'recap.json';
+    var BRANCH = 'main';
+    var PUBLIC_URL = 'https://raw.githubusercontent.com/' + REPO + '/' + BRANCH + '/' + FILE;
+    var API = 'https://api.github.com/repos/' + REPO + '/';
+    /* Only keys that can be limited to one repository; the older kind opens the whole account. */
+    var KEY_FORMAT = /^github_pat_[A-Za-z0-9_]{40,200}$/;
+    var AUTHOR = { name: 'Friday Recap Editor', email: 'noreply@bethelyouthunited.com' };
     var LIMITS = { topic: 100, passage: 80, summary: 1200, verse: 300 };
-    var MAX_PHOTO_CHARS = 1500000;
+    var MAX_PHOTO_CHARS = 700000;
 
-    var SAMPLE = {
-        date: '',
-        topic: 'Sample topic: Trusting God in every season',
-        passage: 'Proverbs 3:5-6',
-        summary: 'This is a sample recap to show how the page looks. Your colleague writes a short summary here of what was shared on Friday.\n\nThree to five sentences are enough: what the topic was, what stood out, and one thing to take into the week.',
-        verse: 'Trust in the LORD with all your heart and lean not on your own understanding.',
-        photo: '',
-        publishedAt: ''
-    };
+    var key = '';
+    var state = null;   /* { current, previous } as last seen by the editor */
+    var fileSha = '';   /* version of recap.json that the state belongs to */
 
     /* Most recent Friday (YYYY-MM-DD) in Germany; today counts once the meeting has started (20:30). */
     function lastFriday(now) {
@@ -70,75 +70,145 @@
         return { recap: recap, errors: errors };
     }
 
-    function sample() {
-        var s = Object.assign({}, SAMPLE);
-        s.date = lastFriday();
-        return s;
-    }
-
-    function read() {
+    /* An empty or damaged file counts as "no recap". */
+    function parse(text) {
         try {
-            var s = JSON.parse(localStorage.getItem(KEY));
-            if (s && s.current) return { current: s.current, previous: s.previous || null };
-        } catch (e) { /* unreadable: fall back to the sample */ }
-        return { current: sample(), previous: null };
-    }
-
-    function write(state) {
-        try {
-            localStorage.setItem(KEY, JSON.stringify(state));
+            var r = JSON.parse(text);
+            return r && typeof r === 'object' && r.topic && r.summary ? r : null;
         } catch (e) {
-            throw new Error('This browser could not save the recap. Try a smaller photo.');
+            return null;
         }
     }
 
-    function requireLogin() {
-        if (sessionStorage.getItem(SESSION) !== '1') throw new Error('Please log in first.');
+    function toBase64(text) {
+        var bytes = new TextEncoder().encode(text), out = '';
+        for (var i = 0; i < bytes.length; i += 8192) {
+            out += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
+        }
+        return btoa(out);
+    }
+
+    function fromBase64(text) {
+        var raw = atob(text.replace(/\s/g, ''));
+        return new TextDecoder().decode(Uint8Array.from(raw, function (c) { return c.charCodeAt(0); }));
+    }
+
+    function fail(message, code) {
+        var err = new Error(message);
+        err.code = code;
+        return err;
+    }
+
+    async function github(path, method, body) {
+        if (!key) throw fail('Please log in first.', 'login');
+        var response;
+        try {
+            response = await fetch(API + path, {
+                method: method || 'GET',
+                headers: {
+                    'Accept': 'application/vnd.github+json',
+                    'Authorization': 'Bearer ' + key,
+                    'X-GitHub-Api-Version': '2022-11-28'
+                },
+                body: body ? JSON.stringify(body) : undefined,
+                cache: 'no-store',
+                credentials: 'omit',
+                referrerPolicy: 'no-referrer'
+            });
+        } catch (e) {
+            throw fail('GitHub could not be reached. Please check your internet connection and try again.');
+        }
+        if (response.ok) return response.json();
+        if (response.status === 401) {
+            key = '';
+            throw fail('Please log in first.', 'login');
+        }
+        if (response.status === 409) {
+            throw fail('Someone else changed the recap in the meantime. Please check \u201COn the page now\u201D, then try again.', 'conflict');
+        }
+        if (response.status === 429 || response.headers.get('x-ratelimit-remaining') === '0' || response.headers.get('retry-after')) {
+            throw fail('GitHub is asking us to slow down. Please try again in a few minutes.');
+        }
+        if (response.status === 403 || response.status === 404) {
+            throw fail('This key is not allowed to save the recap. Please ask the site owner for a new one.', 'denied');
+        }
+        throw fail('GitHub could not do this right now (error ' + response.status + '). Please try again.');
+    }
+
+    async function load() {
+        var file = await github('contents/' + FILE + '?ref=' + BRANCH);
+        var commits = await github('commits?path=' + FILE + '&sha=' + BRANCH + '&per_page=2');
+        var previous = null;
+        if (commits.length > 1) {
+            previous = parse(fromBase64((await github('contents/' + FILE + '?ref=' + commits[1].sha)).content));
+        }
+        fileSha = file.sha;
+        state = { current: parse(fromBase64(file.content)), previous: previous };
+        return state;
+    }
+
+    async function save(recap) {
+        var result = await github('contents/' + FILE, 'PUT', {
+            message: 'Update Friday Recap',
+            content: toBase64(JSON.stringify(recap, null, 2) + '\n'),
+            sha: fileSha,
+            branch: BRANCH,
+            committer: AUTHOR,
+            author: AUTHOR
+        });
+        fileSha = result.content.sha;
+        state = { current: recap, previous: state.current };
+        return state;
     }
 
     window.RecapStore = {
-        isDemo: true,
         limits: LIMITS,
         lastFriday: lastFriday,
         validate: validate,
 
         /* Public: the one recap visitors see (or null). */
-        getCurrent: async function () { return read().current; },
-
-        /* Calls back when the recap changes in another tab. */
-        onChange: function (callback) {
-            window.addEventListener('storage', function (e) { if (e.key === KEY || e.key === null) callback(); });
+        getCurrent: async function () {
+            var response = await fetch(PUBLIC_URL, { cache: 'no-cache', credentials: 'omit' });
+            if (!response.ok) throw new Error('The recap could not be loaded.');
+            return parse(await response.text());
         },
 
         /* Editor only */
-        getSession: async function () { return sessionStorage.getItem(SESSION) === '1' ? { email: 'demo@example.com' } : null; },
-        signIn: async function () { sessionStorage.setItem(SESSION, '1'); return { email: 'demo@example.com' }; },
-        signOut: async function () { sessionStorage.removeItem(SESSION); },
-        getState: async function () { requireLogin(); return read(); },
+        signIn: async function (value) {
+            value = String(value || '').trim();
+            if (!KEY_FORMAT.test(value)) {
+                throw fail('This does not look like a recap key. It starts with \u201Cgithub_pat_\u201D.');
+            }
+            key = value;
+            try {
+                /* Storing an unused scrap of text shows whether the key may save; it changes nothing visible. */
+                await github('git/blobs', 'POST', { content: 'check' });
+            } catch (err) {
+                key = '';
+                throw err.code === 'login' ? fail('This key is wrong, expired or was cancelled.') : err;
+            }
+        },
+        signOut: async function () { key = ''; state = null; fileSha = ''; },
+        getState: load,
 
-        /* Replaces the recap; the one it replaces is kept once, for undo. */
+        /* Replaces the recap. GitHub refuses if someone else saved since we last looked. */
         publish: async function (input) {
-            requireLogin();
             var checked = validate(input);
             if (Object.keys(checked.errors).length) {
-                var err = new Error('Please check the marked fields.');
+                var err = fail('Please check the marked fields.');
                 err.fields = checked.errors;
                 throw err;
             }
+            if (!state) await load();
             checked.recap.publishedAt = new Date().toISOString();
-            var state = { current: checked.recap, previous: read().current };
-            write(state);
-            return state;
+            return save(checked.recap);
         },
 
         /* Swaps back to the recap that was replaced. Running it again swaps forward. */
         undo: async function () {
-            requireLogin();
-            var s = read();
-            if (!s.previous) throw new Error('There is no earlier recap to restore.');
-            var state = { current: s.previous, previous: s.current };
-            write(state);
-            return state;
+            if (!state) await load();
+            if (!state.previous) throw fail('There is no earlier recap to restore.');
+            return save(state.previous);
         }
     };
 })();

@@ -130,10 +130,10 @@
         var loginView = document.getElementById('login-view');
         var loginForm = document.getElementById('login-form');
         var loginBtn = document.getElementById('login-btn');
+        var loginKey = document.getElementById('login-key');
         var loginError = document.getElementById('login-error');
 
         var editorView = document.getElementById('editor-view');
-        var editorUser = document.getElementById('editor-user');
         var logoutBtn = document.getElementById('logout-btn');
         var editorStatus = document.getElementById('editor-status');
         var editorError = document.getElementById('editor-error');
@@ -267,6 +267,8 @@
                 editorStatus.appendChild(document.createTextNode(' '));
                 var link = document.createElement('a');
                 link.href = '../friday-recap/';
+                link.target = '_blank';
+                link.rel = 'noopener';
                 link.textContent = 'View the page';
                 editorStatus.appendChild(link);
             }
@@ -443,12 +445,12 @@
             closeDialog(loadDialog);
             showEditorError('');
             showEditorStatus('');
-            showLoginView('Your session ended. Enter the demo again to continue \u2014 what you typed is still here.');
-            loginBtn.focus();
+            showLoginView('Your key no longer works. Please log in again; what you typed is still here.');
+            loginKey.focus();
         }
 
         function isSessionError(err) {
-            return Boolean(err && err.message === 'Please log in first.');
+            return Boolean(err && err.code === 'login');
         }
 
         function refreshState() {
@@ -458,8 +460,7 @@
             });
         }
 
-        function enterEditor(session) {
-            editorUser.textContent = (session && session.email) ? session.email : 'demo@example.com';
+        function enterEditor() {
             showLoginError('');
             showEditorError('');
             loginView.hidden = true;
@@ -489,12 +490,13 @@
             e.preventDefault();
             loginBtn.disabled = true;
             showLoginError('');
-            store.signIn()
-                .then(function (session) {
-                    enterEditor(session);
+            store.signIn(loginKey.value)
+                .then(function () {
+                    loginKey.value = '';
+                    enterEditor();
                 })
                 .catch(function (err) {
-                    showLoginError(err && err.message ? err.message : 'Could not start the demo session.');
+                    showLoginError(err && err.message ? err.message : 'Could not log in.');
                 })
                 .finally(function () {
                     loginBtn.disabled = false;
@@ -508,6 +510,7 @@
             store.signOut()
                 .then(function () {
                     preserveDraftOnRelogin = false;
+                    resetFormForNewRecap();
                     showEditorError('');
                     showEditorStatus('');
                     showLoginView('');
@@ -681,9 +684,7 @@
             store.publish(getFormData())
                 .then(function (state) {
                     renderLivePanel(state);
-                    showEditorStatus(store.isDemo
-                        ? 'Published in this demo. Only this browser shows it.'
-                        : 'Published. Visitors now see this recap.', true);
+                    showEditorStatus('Published. It can take about 5 minutes until visitors see it.', true);
                     editorStatus.focus();
                 })
                 .catch(function (err) {
@@ -695,6 +696,7 @@
                         applyFieldErrors(err.fields);
                     }
                     showEditorError(err && err.message ? err.message : 'Could not publish the recap.');
+                    if (err && err.code === 'conflict') refreshState().catch(function () {});
                 })
                 .finally(function () {
                     setBusy(false);
@@ -728,7 +730,7 @@
             store.undo()
                 .then(function (state) {
                     renderLivePanel(state);
-                    showEditorStatus('Restored the previous recap.', true);
+                    showEditorStatus('Restored the previous recap. It can take about 5 minutes until visitors see it.', true);
                     editorStatus.focus();
                 })
                 .catch(function (err) {
@@ -737,6 +739,7 @@
                         return;
                     }
                     showEditorError(err && err.message ? err.message : 'Could not restore the previous recap.');
+                    if (err && err.code === 'conflict') refreshState().catch(function () {});
                 })
                 .finally(function () {
                     setBusy(false);
@@ -752,29 +755,7 @@
             });
         });
 
-        /* Keep "On the page now" synced if another tab changes the recap */
-        if (typeof store.onChange === 'function') {
-            store.onChange(function () {
-                if (!editorView.hidden) {
-                    refreshState().catch(function (err) {
-                        if (isSessionError(err)) handleSessionLoss();
-                    });
-                }
-            });
-        }
-
-        /* Initial session check */
-        store.getSession()
-            .then(function (session) {
-                if (session) {
-                    enterEditor(session);
-                } else {
-                    showLoginView('');
-                }
-            })
-            .catch(function () {
-                showLoginView('');
-            });
+        showLoginView('');
     }
 
     if (document.readyState === 'loading') {
