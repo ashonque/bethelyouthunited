@@ -22,7 +22,8 @@
     <link rel="manifest" href="../site.webmanifest">
     <link rel="shortcut icon" href="../favicon.ico">
 
-    <link rel="stylesheet" href="../assets/recap.css?v=4">
+    <link rel="stylesheet" href="../assets/recap.css?v=5">
+    <link rel="stylesheet" href="../assets/calendar.css?v=1">
 </head>
 <body class="rcp-body">
 
@@ -84,6 +85,12 @@
                 <button id="logout-btn" type="button" class="rcp-btn rcp-btn--ghost">Log out</button>
             </div>
 
+            <div class="cal-tabs" role="tablist" aria-label="Editor sections">
+                <button id="tab-recap" type="button" role="tab" class="cal-tab" aria-selected="true" aria-controls="panel-recap" tabindex="0">Recap edit</button>
+                <button id="tab-calendar" type="button" role="tab" class="cal-tab" aria-selected="false" aria-controls="panel-calendar" tabindex="-1">Calendar edit</button>
+            </div>
+
+            <div id="panel-recap" role="tabpanel" aria-labelledby="tab-recap">
             <div id="editor-status" class="rcp-banner rcp-banner--status" role="status" aria-live="polite" tabindex="-1" hidden></div>
             <div id="editor-error" class="rcp-banner rcp-banner--error" role="alert" hidden></div>
 
@@ -197,6 +204,109 @@
                     <div id="preview-container"></div>
                 </aside>
             </div>
+            </div>
+
+            <div id="panel-calendar" class="cal-editor-panel" role="tabpanel" aria-labelledby="tab-calendar" hidden>
+                <div id="cal-status" class="rcp-banner rcp-banner--status" role="status" aria-live="polite" tabindex="-1" hidden></div>
+                <div id="cal-error" class="rcp-banner rcp-banner--error" role="alert" hidden></div>
+
+                <div class="cal-editor-grid">
+                    <div class="cal-editor-col">
+                        <div class="rcp-card rcp-card--gold rcp-panel">
+                            <div class="rcp-panel-head">
+                                <h2 id="event-form-title" class="rcp-panel-title">New event</h2>
+                            </div>
+
+                            <form id="event-form" class="rcp-form" novalidate>
+                                <div class="rcp-field">
+                                    <div class="rcp-label-row">
+                                        <label for="ev-title" class="rcp-label">Title</label>
+                                        <span id="count-ev-title" class="rcp-counter" aria-live="off">0 / 80</span>
+                                    </div>
+                                    <input id="ev-title" name="title" type="text" class="rcp-input" autocomplete="off" required placeholder="e.g. Youth Conference" aria-describedby="hint-ev-title">
+                                    <p id="hint-ev-title" class="rcp-hint">A short, clear name for the event.</p>
+                                    <p id="err-ev-title" class="rcp-field-error" hidden></p>
+                                </div>
+
+                                <div class="rcp-field">
+                                    <label for="ev-date" class="rcp-label">Date</label>
+                                    <input id="ev-date" name="date" type="date" class="rcp-input" required aria-describedby="hint-ev-date">
+                                    <p id="hint-ev-date" class="rcp-hint">First day of the event (German time).</p>
+                                    <p id="err-ev-date" class="rcp-field-error" hidden></p>
+                                </div>
+
+                                <div class="rcp-field">
+                                    <label for="ev-end-date" class="rcp-label">End date <span class="rcp-optional">(optional)</span></label>
+                                    <input id="ev-end-date" name="endDate" type="date" class="rcp-input" aria-describedby="hint-ev-end-date">
+                                    <p id="hint-ev-end-date" class="rcp-hint">Last day, only if it lasts longer than one day</p>
+                                    <p id="err-ev-end-date" class="rcp-field-error" hidden></p>
+                                </div>
+
+                                <div class="cal-time-group">
+                                    <div class="cal-time-row">
+                                        <div class="rcp-field">
+                                            <label for="ev-start" class="rcp-label">Start time <span class="rcp-optional">(optional)</span></label>
+                                            <input id="ev-start" name="start" type="time" class="rcp-input" aria-describedby="hint-ev-time">
+                                            <p id="err-ev-start" class="rcp-field-error" hidden></p>
+                                        </div>
+
+                                        <div class="rcp-field">
+                                            <label for="ev-end" class="rcp-label">End time <span class="rcp-optional">(optional)</span></label>
+                                            <input id="ev-end" name="end" type="time" class="rcp-input" aria-describedby="hint-ev-time">
+                                            <p id="err-ev-end" class="rcp-field-error" hidden></p>
+                                        </div>
+                                    </div>
+                                    <p id="hint-ev-time" class="rcp-hint">Leave empty for all day</p>
+                                </div>
+
+                                <div class="rcp-field">
+                                    <div class="rcp-label-row">
+                                        <label for="ev-place" class="rcp-label">Place <span class="rcp-optional">(optional)</span></label>
+                                        <span id="count-ev-place" class="rcp-counter" aria-live="off">0 / 100</span>
+                                    </div>
+                                    <input id="ev-place" name="place" type="text" class="rcp-input" autocomplete="off" placeholder="e.g. Zoom (online) or Siegen" aria-describedby="hint-ev-place">
+                                    <p id="hint-ev-place" class="rcp-hint">Where the event takes place.</p>
+                                    <p id="err-ev-place" class="rcp-field-error" hidden></p>
+                                </div>
+
+                                <div class="rcp-field">
+                                    <div class="rcp-label-row">
+                                        <label for="ev-details" class="rcp-label">Details <span class="rcp-optional">(optional)</span></label>
+                                        <span id="count-ev-details" class="rcp-counter" aria-live="off">0 / 500</span>
+                                    </div>
+                                    <textarea id="ev-details" name="details" rows="4" class="rcp-textarea" placeholder="What to bring, registration notes, or schedule highlights." aria-describedby="hint-ev-details"></textarea>
+                                    <p id="hint-ev-details" class="rcp-hint">This is public. Please don't include private phone numbers or addresses.</p>
+                                    <p id="err-ev-details" class="rcp-field-error" hidden></p>
+                                </div>
+
+                                <div class="rcp-form-actions">
+                                    <button id="event-save" type="submit" class="rcp-btn rcp-btn--primary">Add event</button>
+                                    <button id="event-cancel" type="button" class="rcp-btn rcp-btn--ghost" hidden>Cancel editing</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+
+                    <div class="cal-editor-col">
+                        <section class="rcp-card rcp-panel" aria-labelledby="event-list-heading">
+                            <div class="rcp-panel-head">
+                                <h2 id="event-list-heading" class="rcp-panel-title">Scheduled events</h2>
+                            </div>
+                            <div id="event-list" class="cal-edit-list"></div>
+                            <div id="event-undo-wrap" class="cal-undo-bar" hidden>
+                                <button id="event-undo" type="button" class="rcp-btn rcp-btn--outline" hidden>Undo last change</button>
+                            </div>
+                        </section>
+                    </div>
+                </div>
+
+                <section class="cal-editor-preview" aria-labelledby="cal-preview-heading">
+                    <div class="cal-editor-preview-head">
+                        <h2 id="cal-preview-heading" class="cal-editor-preview-title">What visitors see</h2>
+                    </div>
+                    <div id="cal-preview-container"></div>
+                </section>
+            </div>
         </section>
     </main>
 
@@ -245,12 +355,25 @@
         </div>
     </dialog>
 
+    <dialog id="event-delete-dialog" class="rcp-dialog" aria-labelledby="event-delete-title">
+        <div class="rcp-dialog-inner">
+            <h2 id="event-delete-title" class="rcp-dialog-title">Delete this event?</h2>
+            <p id="event-delete-text" class="rcp-dialog-text">Visitors will no longer see this event on the calendar.</p>
+            <div class="rcp-dialog-actions">
+                <button id="event-delete-cancel" type="button" class="rcp-btn rcp-btn--ghost">Cancel</button>
+                <button id="event-delete-confirm" type="button" class="rcp-btn rcp-btn--danger">Delete event</button>
+            </div>
+        </div>
+    </dialog>
+
     <footer class="rcp-footer">
         <p>&copy; 2026 Bethel Youth United &middot; <a href="../index.html">Back to site</a> &middot; <a href="../friday-recap/">Friday Recap</a></p>
     </footer>
 
-    <script src="../assets/recap-store.js?v=4"></script>
-    <script src="../assets/recap-page.js?v=4"></script>
-    <script src="../assets/recap-editor.js?v=4"></script>
+    <script src="../assets/recap-store.js?v=5"></script>
+    <script src="../assets/recap-page.js?v=5"></script>
+    <script src="../assets/recap-editor.js?v=5"></script>
+    <script src="../assets/calendar.js?v=1"></script>
+    <script src="../assets/calendar-editor.js?v=1"></script>
 </body>
 </html>

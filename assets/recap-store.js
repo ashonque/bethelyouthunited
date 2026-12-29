@@ -1,45 +1,56 @@
-/* Friday Recap storage.
+/* Friday Recap and calendar storage.
  *
- * The recap is one public file, recap.json, in its own GitHub repository.
- * Visitors read it without logging in. Writers save it with a GitHub key that
+ * Both are public files in their own GitHub repository: recap.json and events.json.
+ * Visitors read them without logging in. The editor saves them with a GitHub key that
  * works for that repository only; GitHub itself checks the key on every save.
  * The key is kept in memory only and is sent to api.github.com only.
  *
  * Recap: { date:'YYYY-MM-DD', topic, passage, summary, verse, photo, publishedAt }
+ * Event: { id, title, date:'YYYY-MM-DD', endDate:'' or later date, start:'HH:MM' or '', end, place, details }
  */
 (function () {
     'use strict';
 
     var REPO = 'ashonque/friday-recap';
-    var FILE = 'recap.json';
     var BRANCH = 'main';
-    /* GitHub may hand out a copy of this address that is up to 5 minutes old. */
-    var COPY_URL = 'https://raw.githubusercontent.com/' + REPO + '/' + BRANCH + '/' + FILE;
     var API = 'https://api.github.com/repos/' + REPO + '/';
     /* Only keys that can be limited to one repository; the older kind opens the whole account. */
     var KEY_FORMAT = /^github_pat_[A-Za-z0-9_]{40,200}$/;
     var AUTHOR = { name: 'Friday Recap Editor', email: 'noreply@bethelyouthunited.com' };
     var LIMITS = { topic: 100, passage: 80, summary: 1200, verse: 300 };
     var MAX_PHOTO_CHARS = 700000;
+    var EVENT_LIMITS = { title: 80, place: 100, details: 500 };
+    var MAX_EVENTS = 200;
 
     var key = '';
-    var state = null;   /* { current, previous } as last seen by the editor */
-    var fileSha = '';   /* version of recap.json that the state belongs to */
-    var shown = null;   /* file text the public page shows right now */
-    var channel = 'BroadcastChannel' in window ? new BroadcastChannel('byu-friday-recap') : null;
 
-    /* Most recent Friday (YYYY-MM-DD) in Germany; today counts once the meeting has started (20:30). */
-    function lastFriday(now) {
+    /* Date and time in Germany right now, as numbers. */
+    function berlin(now) {
         var parts = {};
         new Intl.DateTimeFormat('en-GB', {
             timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit',
             hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
         }).formatToParts(now || new Date()).forEach(function (p) { parts[p.type] = Number(p.value); });
-        var day = new Date(Date.UTC(parts.year, parts.month - 1, parts.day));
-        var back = (day.getUTCDay() + 2) % 7;
-        if (back === 0 && parts.hour * 60 + parts.minute < 20 * 60 + 30) back = 7;
-        day.setUTCDate(day.getUTCDate() - back);
-        return day.toISOString().slice(0, 10);
+        return parts;
+    }
+
+    function addDays(date, days) {
+        var d = new Date(date + 'T00:00:00Z');
+        d.setUTCDate(d.getUTCDate() + days);
+        return d.toISOString().slice(0, 10);
+    }
+
+    function today(now) {
+        var p = berlin(now);
+        return new Date(Date.UTC(p.year, p.month - 1, p.day)).toISOString().slice(0, 10);
+    }
+
+    /* Most recent Friday (YYYY-MM-DD) in Germany; today counts once the meeting has started (20:30). */
+    function lastFriday(now) {
+        var p = berlin(now), date = today(now);
+        var back = (new Date(date + 'T00:00:00Z').getUTCDay() + 2) % 7;
+        if (back === 0 && p.hour * 60 + p.minute < 20 * 60 + 30) back = 7;
+        return addDays(date, -back);
     }
 
     function validDate(value) {
@@ -73,8 +84,55 @@
         return { recap: recap, errors: errors };
     }
 
+    /* Returns { event, errors }, like validate() above. */
+    function validateEvent(input) {
+        var event = {}, errors = {};
+        input = input || {};
+        ['id', 'title', 'date', 'endDate', 'start', 'end', 'place', 'details'].forEach(function (f) {
+            event[f] = String(input[f] == null ? '' : input[f]).replace(/\r\n?/g, '\n').trim();
+        });
+        if (event.endDate === event.date) event.endDate = '';
+        if (!event.title) errors.title = 'Please enter a title.';
+        if (!validDate(event.date)) errors.date = 'Please choose a date.';
+        else if (event.date > addDays(today(), 1100)) errors.date = 'Please choose a date within the next three years.';
+        if (event.endDate && !errors.date) {
+            if (!validDate(event.endDate) || event.endDate < event.date) errors.endDate = 'The last day must be after the first day.';
+            else if (event.endDate > addDays(event.date, 60)) errors.endDate = 'An event can last 60 days at most.';
+        }
+        ['start', 'end'].forEach(function (f) {
+            if (event[f] && !/^([01]\d|2[0-3]):[0-5]\d$/.test(event[f])) errors[f] = 'Please enter a valid time.';
+        });
+        if (event.end && !event.start) errors.start = 'Please enter the start time too.';
+        else if (event.end && !event.endDate && !errors.end && event.end <= event.start) {
+            errors.end = 'The end must be after the start. If it ends after midnight, set the last day too.';
+        }
+        Object.keys(EVENT_LIMITS).forEach(function (f) {
+            if (event[f].length > EVENT_LIMITS[f]) errors[f] = 'Please keep this under ' + EVENT_LIMITS[f] + ' characters.';
+        });
+        return { event: event, errors: errors };
+    }
+
+    function sortEvents(events) {
+        return events.slice().sort(function (a, b) {
+            var x = a.date + (a.start || '00:00') + a.title, y = b.date + (b.start || '00:00') + b.title;
+            return x < y ? -1 : x > y ? 1 : 0;
+        });
+    }
+
+    /* A damaged file or entry is skipped instead of breaking the page. */
+    function parseEvents(text) {
+        try {
+            var list = JSON.parse(text).events;
+            return sortEvents(list.map(validateEvent).filter(function (r) {
+                return r.event.id && !Object.keys(r.errors).length;
+            }).map(function (r) { return r.event; }));
+        } catch (e) {
+            return [];
+        }
+    }
+
     /* An empty or damaged file counts as "no recap". */
-    function parse(text) {
+    function parseRecap(text) {
         try {
             var r = JSON.parse(text);
             return r && typeof r === 'object' && r.topic && r.summary ? r : null;
@@ -89,28 +147,8 @@
         return response.text();
     }
 
-    /* The newest version, about 2 seconds after saving. The changing address avoids stored copies.
-       GitHub allows 60 of these per hour and internet connection, so callers need a fallback. */
-    function readNewest() {
-        return read(API + 'contents/' + FILE + '?ref=' + BRANCH + '&t=' + Date.now() + Math.random().toString(36).slice(2),
-            { 'Accept': 'application/vnd.github.raw+json' });
-    }
-
     function wait(ms) {
         return new Promise(function (resolve) { setTimeout(resolve, ms); });
-    }
-
-    /* Reads like a visitor until the saved text appears. False: visitors may need up to 5 minutes. */
-    async function visitorsSee(text) {
-        for (var i = 0; i < 6; i++) {
-            try {
-                if (await readNewest() === text) return true;
-            } catch (e) {
-                return false;
-            }
-            await wait(700);
-        }
-        return false;
     }
 
     function toBase64(text) {
@@ -168,34 +206,133 @@
         throw fail('GitHub could not do this right now (error ' + response.status + '). Please try again.');
     }
 
-    async function load() {
-        var file = await github('contents/' + FILE + '?ref=' + BRANCH);
-        var commits = await github('commits?path=' + FILE + '&sha=' + BRANCH + '&per_page=2');
-        var previous = null;
-        if (commits.length > 1) {
-            previous = parse(fromBase64((await github('contents/' + FILE + '?ref=' + commits[1].sha)).content));
+    /* One public file: how visitors read it, and how the editor changes it.
+       parse turns the file text into a value; format turns a value into file text. */
+    function publicFile(name, message, parse, format) {
+        /* GitHub may hand out a copy of this address that is up to 5 minutes old. */
+        var copyUrl = 'https://raw.githubusercontent.com/' + REPO + '/' + BRANCH + '/' + name;
+        var channel = 'BroadcastChannel' in window ? new BroadcastChannel('byu-' + name) : null;
+        var shown = null;   /* file text the public page shows right now */
+        var state = null;   /* { current, previous } as last seen by the editor */
+        var sha = '';       /* file version that the state belongs to */
+
+        /* The newest version, about 2 seconds after saving. The changing address avoids stored copies.
+           GitHub allows 60 of these per hour and internet connection, so callers need a fallback. */
+        function readNewest() {
+            return read(API + 'contents/' + name + '?ref=' + BRANCH + '&t=' + Date.now() + Math.random().toString(36).slice(2),
+                { 'Accept': 'application/vnd.github.raw+json' });
         }
-        fileSha = file.sha;
-        state = { current: parse(fromBase64(file.content)), previous: previous };
-        return state;
+
+        /* Reads like a visitor until the saved text appears. False: visitors may need up to 5 minutes. */
+        async function visitorsSee(text) {
+            for (var i = 0; i < 6; i++) {
+                try {
+                    if (await readNewest() === text) return true;
+                } catch (e) {
+                    return false;
+                }
+                await wait(700);
+            }
+            return false;
+        }
+
+        async function load() {
+            var file = await github('contents/' + name + '?ref=' + BRANCH);
+            var commits = await github('commits?path=' + name + '&sha=' + BRANCH + '&per_page=2');
+            var previous = null;
+            if (commits.length > 1) {
+                previous = parse(fromBase64((await github('contents/' + name + '?ref=' + commits[1].sha)).content));
+            }
+            sha = file.sha;
+            state = { current: parse(fromBase64(file.content)), previous: previous };
+            return state;
+        }
+
+        return {
+            load: load,
+            state: async function () { return state || load(); },
+            forget: function () { state = null; sha = ''; },
+
+            /* GitHub refuses if someone else saved since we last looked. */
+            save: async function (value) {
+                var text = format(value);
+                var result = await github('contents/' + name, 'PUT', {
+                    message: message,
+                    content: toBase64(text),
+                    sha: sha,
+                    branch: BRANCH,
+                    committer: AUTHOR,
+                    author: AUTHOR
+                });
+                sha = result.content.sha;
+                state = { current: value, previous: state.current };
+                if (channel) channel.postMessage(text);
+                return { current: state.current, previous: state.previous, live: await visitorsSee(text) };
+            },
+
+            getPublic: async function () {
+                try {
+                    shown = await readNewest();
+                } catch (e) {
+                    shown = await read(copyUrl);
+                }
+                return parse(shown);
+            },
+
+            /* Calls back with the new value whenever the file changes while the page is open. */
+            onChange: function (callback) {
+                var lastAsk = Date.now(), lastCopy = null;
+
+                function show(text) {
+                    if (text === shown) return;
+                    shown = text;
+                    callback(parse(text));
+                }
+
+                /* Coming back to the page */
+                function refresh() {
+                    if (document.hidden || Date.now() - lastAsk < 10000) return;
+                    lastAsk = Date.now();
+                    readNewest().then(show, function () {});
+                }
+                document.addEventListener('visibilitychange', refresh);
+                window.addEventListener('focus', refresh);
+
+                /* Editor open in the same browser: update at once */
+                if (channel) {
+                    channel.onmessage = function (e) {
+                        lastAsk = Date.now();
+                        if (typeof e.data === 'string') show(e.data);
+                    };
+                }
+
+                /* Page left open: watch the stored copy, which has no hourly limit */
+                setInterval(function () {
+                    if (document.hidden) return;
+                    read(copyUrl).then(function (copy) {
+                        var before = lastCopy;
+                        lastCopy = copy;
+                        if (copy === before || copy === shown) return;
+                        return readNewest().then(show, function () { if (before !== null) show(copy); });
+                    }).catch(function () {});
+                }, 60000);
+            }
+        };
     }
 
-    /* Saving null takes the recap off the page. */
-    async function save(recap) {
-        var text = JSON.stringify(recap || {}, null, 2) + '\n';
-        var result = await github('contents/' + FILE, 'PUT', {
-            message: 'Update Friday Recap',
-            content: toBase64(text),
-            sha: fileSha,
-            branch: BRANCH,
-            committer: AUTHOR,
-            author: AUTHOR
-        });
-        fileSha = result.content.sha;
-        state = { current: recap, previous: state.current };
-        if (channel) channel.postMessage(text);
-        return { current: state.current, previous: state.previous, live: await visitorsSee(text) };
+    function invalid(errors) {
+        var err = fail('Please check the marked fields.');
+        err.fields = errors;
+        return err;
     }
+
+    /* null means: no recap on the page */
+    var recapFile = publicFile('recap.json', 'Update Friday Recap', parseRecap, function (recap) {
+        return JSON.stringify(recap || {}, null, 2) + '\n';
+    });
+    var eventsFile = publicFile('events.json', 'Update calendar', parseEvents, function (events) {
+        return JSON.stringify({ events: events }, null, 2) + '\n';
+    });
 
     window.RecapStore = {
         limits: LIMITS,
@@ -203,55 +340,10 @@
         validate: validate,
 
         /* Public: the one recap visitors see (or null). */
-        getCurrent: async function () {
-            try {
-                shown = await readNewest();
-            } catch (e) {
-                shown = await read(COPY_URL);
-            }
-            return parse(shown);
-        },
+        getCurrent: recapFile.getPublic,
+        onChange: recapFile.onChange,
 
-        /* Calls back with the new recap (or null) whenever it changes while the page is open. */
-        onChange: function (callback) {
-            var lastAsk = Date.now(), lastCopy = null;
-
-            function show(text) {
-                if (text === shown) return;
-                shown = text;
-                callback(parse(text));
-            }
-
-            /* Coming back to the page */
-            function refresh() {
-                if (document.hidden || Date.now() - lastAsk < 10000) return;
-                lastAsk = Date.now();
-                readNewest().then(show, function () {});
-            }
-            document.addEventListener('visibilitychange', refresh);
-            window.addEventListener('focus', refresh);
-
-            /* Editor open in the same browser: update at once */
-            if (channel) {
-                channel.onmessage = function (e) {
-                    lastAsk = Date.now();
-                    if (typeof e.data === 'string') show(e.data);
-                };
-            }
-
-            /* Page left open: watch the stored copy, which has no hourly limit */
-            setInterval(function () {
-                if (document.hidden) return;
-                read(COPY_URL).then(function (copy) {
-                    var before = lastCopy;
-                    lastCopy = copy;
-                    if (copy === before || copy === shown) return;
-                    return readNewest().then(show, function () { if (before !== null) show(copy); });
-                }).catch(function () {});
-            }, 60000);
-        },
-
-        /* Editor only */
+        /* Editor only. The login also opens the calendar. */
         signIn: async function (value) {
             value = String(value || '').trim();
             if (!KEY_FORMAT.test(value)) {
@@ -266,34 +358,74 @@
                 throw err.code === 'login' ? fail('This key is wrong, expired or was cancelled.') : err;
             }
         },
-        signOut: async function () { key = ''; state = null; fileSha = ''; },
-        getState: load,
+        signOut: async function () { key = ''; recapFile.forget(); eventsFile.forget(); },
+        getState: recapFile.load,
 
-        /* Replaces the recap. GitHub refuses if someone else saved since we last looked. */
         publish: async function (input) {
             var checked = validate(input);
-            if (Object.keys(checked.errors).length) {
-                var err = fail('Please check the marked fields.');
-                err.fields = checked.errors;
-                throw err;
-            }
-            if (!state) await load();
+            if (Object.keys(checked.errors).length) throw invalid(checked.errors);
+            await recapFile.state();
             checked.recap.publishedAt = new Date().toISOString();
-            return save(checked.recap);
+            return recapFile.save(checked.recap);
         },
 
         /* Takes the recap off the page; undo brings it back. */
         remove: async function () {
-            if (!state) await load();
-            if (!state.current) throw fail('There is no published recap to delete.');
-            return save(null);
+            if (!(await recapFile.state()).current) throw fail('There is no published recap to delete.');
+            return recapFile.save(null);
         },
 
         /* Swaps back to the recap that was replaced. Running it again swaps forward. */
         undo: async function () {
-            if (!state) await load();
-            if (!state.previous) throw fail('There is no earlier recap to restore.');
-            return save(state.previous);
+            var previous = (await recapFile.state()).previous;
+            if (!previous) throw fail('There is no earlier recap to restore.');
+            return recapFile.save(previous);
+        }
+    };
+
+    /* Calendar. Lists are sorted by date. Changes return { current, previous, live }. */
+    window.EventStore = {
+        limits: EVENT_LIMITS,
+        today: today,
+        addDays: addDays,
+        validate: validateEvent,
+
+        /* Public */
+        getEvents: eventsFile.getPublic,
+        onChange: eventsFile.onChange,
+
+        /* Editor only; log in through RecapStore. */
+        getState: eventsFile.load,
+
+        /* Adds the event, or replaces the one with the same id. */
+        saveEvent: async function (input) {
+            var checked = validateEvent(input), event = checked.event;
+            if (Object.keys(checked.errors).length) throw invalid(checked.errors);
+            var yearAgo = addDays(today(), -365);
+            var list = (await eventsFile.state()).current;
+            if (event.id && !list.some(function (e) { return e.id === event.id; })) {
+                throw fail('This event was deleted in the meantime.', 'conflict');
+            }
+            if (!event.id) {
+                event.id = Array.from(crypto.getRandomValues(new Uint8Array(6)), function (b) {
+                    return b.toString(16).padStart(2, '0');
+                }).join('');
+            }
+            list = list.filter(function (e) { return e.id !== event.id && (e.endDate || e.date) >= yearAgo; }).concat(event);
+            if (list.length > MAX_EVENTS) throw fail('The calendar is full. Please delete some old events first.');
+            return eventsFile.save(sortEvents(list));
+        },
+
+        deleteEvent: async function (id) {
+            var list = (await eventsFile.state()).current;
+            return eventsFile.save(list.filter(function (e) { return e.id !== id; }));
+        },
+
+        /* Takes back the last change. Running it again brings the change back. */
+        undo: async function () {
+            var previous = (await eventsFile.state()).previous;
+            if (!previous) throw fail('There is nothing to undo.');
+            return eventsFile.save(previous);
         }
     };
 })();

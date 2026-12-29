@@ -2900,6 +2900,7 @@
             .ticker-wrapper, .logo-circle, .logo-content { animation: none; }
         }
     </style>
+    <link rel="stylesheet" href="assets/calendar.css?v=1">
 </head>
 <body>
 
@@ -3509,6 +3510,15 @@
                     </div>
                 </article>
             </div>
+
+            <div id="byu-calendar" class="cal-root" data-public>
+                <div class="cal-section-head">
+                    <h3 class="cal-section-title">Calendar</h3>
+                    <p class="cal-section-subtitle">Important dates at a glance.</p>
+                </div>
+                <div class="cal-mount"></div>
+                <noscript><p class="cal-noscript">Please enable JavaScript to view the calendar.</p></noscript>
+            </div>
         </div>
     </section>
 
@@ -3977,5 +3987,7 @@
             });
         })();
     </script>
+    <script defer src="assets/recap-store.js?v=5"></script>
+    <script defer src="assets/calendar.js?v=1"></script>
 </body>
 </html>

@@ -460,6 +460,9 @@
             loginKey.focus();
         }
 
+        /* The calendar part noticed that the key stopped working. */
+        document.addEventListener('byu-login-lost', handleSessionLoss);
+
         function visibleNote(state) {
             return state.live
                 ? 'Visitors see the change now.'
@@ -482,6 +485,7 @@
             showEditorError('');
             loginView.hidden = true;
             editorView.hidden = false;
+            document.dispatchEvent(new CustomEvent('byu-login', { detail: { keepDraft: preserveDraftOnRelogin } }));
 
             if (preserveDraftOnRelogin) {
                 preserveDraftOnRelogin = false;
