@@ -130,6 +130,7 @@
         var loginView = document.getElementById('login-view');
         var loginForm = document.getElementById('login-form');
         var loginBtn = document.getElementById('login-btn');
+        var loginId = document.getElementById('login-id');
         var loginKey = document.getElementById('login-key');
         var loginError = document.getElementById('login-error');
 
@@ -457,7 +458,7 @@
             showEditorError('');
             showEditorStatus('');
             showLoginView('Your key no longer works. Please log in again; what you typed is still here.');
-            loginKey.focus();
+            loginId.focus();
         }
 
         /* The calendar part noticed that the key stopped working. */
@@ -511,13 +512,15 @@
             e.preventDefault();
             loginBtn.disabled = true;
             showLoginError('');
-            store.signIn(loginKey.value)
+            store.signIn(loginId.value, loginKey.value)
                 .then(function () {
+                    loginId.value = '';
                     loginKey.value = '';
                     enterEditor();
                 })
                 .catch(function (err) {
                     showLoginError(err && err.message ? err.message : 'Could not log in.');
+                    if (err && err.code === 'id') loginId.select();
                 })
                 .finally(function () {
                     loginBtn.disabled = false;

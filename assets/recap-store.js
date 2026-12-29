@@ -17,6 +17,13 @@
     var API = 'https://api.github.com/repos/' + REPO + '/';
     /* Only keys that can be limited to one repository; the older kind opens the whole account. */
     var KEY_FORMAT = /^github_pat_[A-Za-z0-9_]{40,200}$/;
+    /* Check value for the editor's ID number (PBKDF2, SHA-256). This is an extra step on the login page;
+       the GitHub key is what really protects the files. */
+    var ID_CHECK = {
+        rounds: 1000000,
+        salt: 'dc2c3ac938866efb92b9adead450bada',
+        hash: 'd9ce5d715556fb9f2dd90fb5d324c2faeee66430c23feafd2458cf0da5f41d33'
+    };
     var AUTHOR = { name: 'Friday Recap Editor', email: 'noreply@bethelyouthunited.com' };
     var LIMITS = { topic: 100, passage: 80, summary: 1200, verse: 300 };
     var MAX_PHOTO_CHARS = 700000;
@@ -255,6 +262,16 @@
         return err;
     }
 
+    async function idIsRight(id) {
+        var salt = Uint8Array.from(ID_CHECK.salt.match(/../g), function (h) { return parseInt(h, 16); });
+        var secret = await crypto.subtle.importKey('raw', new TextEncoder().encode(id), 'PBKDF2', false, ['deriveBits']);
+        var bits = await crypto.subtle.deriveBits(
+            { name: 'PBKDF2', hash: 'SHA-256', salt: salt, iterations: ID_CHECK.rounds }, secret, 256);
+        return Array.from(new Uint8Array(bits), function (b) {
+            return b.toString(16).padStart(2, '0');
+        }).join('') === ID_CHECK.hash;
+    }
+
     async function github(path, method, body) {
         if (!key) throw fail('Please log in first.', 'login');
         var response;
@@ -429,11 +446,14 @@
         onChange: recapFile.onChange,
 
         /* Editor only. The login also opens the calendar. */
-        signIn: async function (value) {
+        signIn: async function (id, value) {
+            id = String(id || '').replace(/\s/g, '');
             value = String(value || '').trim();
+            if (!id) throw fail('Please enter your ID number.', 'id');
             if (!KEY_FORMAT.test(value)) {
                 throw fail('This does not look like a recap key. It starts with \u201Cgithub_pat_\u201D.');
             }
+            if (!(await idIsRight(id))) throw fail('This ID number is not right.', 'id');
             key = value;
             try {
                 /* Storing an unused scrap of text shows whether the key may save; it changes nothing visible. */
