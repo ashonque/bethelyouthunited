@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
+    <title>Recap Editor | Bethel Youth United</title>
+    <meta name="description" content="Demo editor for the Bethel Youth United Friday Recap page.">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="theme-color" content="#0e100f">
+
+    <link rel="icon" href="../favicon.ico" sizes="any">
+    <link rel="icon" type="image/png" sizes="16x16" href="../favicon-16x16.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="../favicon-32x32.png">
+    <link rel="icon" type="image/png" sizes="48x48" href="../favicon-48x48.png">
+    <link rel="icon" type="image/png" sizes="96x96" href="../favicon-96x96.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="../favicon-192x192.png">
+    <link rel="icon" type="image/png" sizes="512x512" href="../favicon-512x512.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png">
+    <link rel="manifest" href="../site.webmanifest">
+    <link rel="shortcut icon" href="../favicon.ico">
+
+    <link rel="stylesheet" href="../assets/recap.css">
+</head>
+<body class="rcp-body">
+
+    <div class="rcp-demo-bar" role="note">
+        <div class="rcp-demo-bar-inner">
+            <svg class="rcp-demo-bar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <circle cx="12" cy="12" r="9.5"/>
+                <path d="M12 8v4.5M12 16h.01"/>
+            </svg>
+            <span>Demo: recaps are saved only in this browser. Nothing is published to other visitors yet.</span>
+        </div>
+    </div>
+
+    <header class="rcp-header">
+        <div class="rcp-header-inner">
+            <a href="../index.html" class="rcp-brand">Bethel Youth United</a>
+            <a href="../friday-recap/" class="rcp-back-link">
+                <svg class="rcp-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                    <path d="M2 5.5A2.5 2.5 0 0 1 4.5 3H10a2 2 0 0 1 2 2v14.5a1.5 1.5 0 0 0-1.5-1.5H4.5A2.5 2.5 0 0 0 2 20.5z"/>
+                    <path d="M22 5.5A2.5 2.5 0 0 0 19.5 3H14a2 2 0 0 0-2 2v14.5a1.5 1.5 0 0 1 1.5-1.5h6a2.5 2.5 0 0 1 2.5 2.5z"/>
+                </svg>
+                <span>View Friday Recap</span>
+            </a>
+        </div>
+    </header>
+
+    <main class="rcp-main rcp-main--wide">
+        <noscript>
+            <div class="rcp-card rcp-card--gold rcp-state-card">
+                <h1 class="rcp-state-title">JavaScript is required</h1>
+                <p class="rcp-state-text">Please enable JavaScript in your browser to use the Recap Editor.</p>
+            </div>
+        </noscript>
+
+        <!-- Logged-out view -->
+        <section id="login-view" class="rcp-login-wrap" aria-labelledby="login-heading">
+            <div class="rcp-card rcp-card--gold rcp-login-card">
+                <div class="rcp-ornament" aria-hidden="true">
+                    <svg class="rcp-cross" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="butt" aria-hidden="true" focusable="false">
+                        <path d="M12 2.5v19M6.5 8.5h11"/>
+                    </svg>
+                </div>
+                <h1 id="login-heading" class="rcp-login-title">Recap Editor</h1>
+                <p class="rcp-login-subtitle">Write and update the weekly Friday Recap.</p>
+
+                <div id="login-error" class="rcp-banner rcp-banner--error" role="alert" hidden></div>
+
+                <form id="login-form" class="rcp-login-form" novalidate>
+                    <div class="rcp-field">
+                        <label for="login-email" class="rcp-label">Email</label>
+                        <input id="login-email" class="rcp-input" type="email" value="demo@example.com" disabled>
+                    </div>
+
+                    <div class="rcp-field">
+                        <label for="login-password" class="rcp-label">Password</label>
+                        <input id="login-password" class="rcp-input" type="password" placeholder="No password needed in the demo" disabled>
+                    </div>
+
+                    <p class="rcp-login-note">Please don't enter a real password here.</p>
+
+                    <button id="login-btn" type="submit" class="rcp-btn rcp-btn--primary">Enter demo</button>
+                </form>
+            </div>
+        </section>
+
+        <!-- Logged-in view -->
+        <section id="editor-view" aria-labelledby="editor-heading" hidden>
+            <div class="rcp-editor-top">
+                <div class="rcp-user-info">
+                    <span class="rcp-user-dot" aria-hidden="true"></span>
+                    <span>Logged in as <strong id="editor-user">demo@example.com</strong></span>
+                </div>
+                <button id="logout-btn" type="button" class="rcp-btn rcp-btn--ghost">Log out</button>
+            </div>
+
+            <div id="editor-status" class="rcp-banner rcp-banner--status" role="status" aria-live="polite" tabindex="-1" hidden></div>
+            <div id="editor-error" class="rcp-banner rcp-banner--error" role="alert" hidden></div>
+
+            <div class="rcp-editor-grid">
+                <div class="rcp-editor-col">
+                    <div class="rcp-card rcp-card--gold rcp-panel">
+                        <div class="rcp-panel-head">
+                            <h1 id="editor-heading" class="rcp-panel-title">New Friday Recap</h1>
+                            <button id="load-current" type="button" class="rcp-btn rcp-btn--outline">Edit the current recap</button>
+                        </div>
+
+                        <form id="recap-form" class="rcp-form" novalidate>
+                            <div class="rcp-field">
+                                <label for="f-date" class="rcp-label">Friday date</label>
+                                <input id="f-date" name="date" type="date" class="rcp-input" required aria-describedby="hint-date">
+                                <p id="hint-date" class="rcp-hint">Choose the Friday of the meeting (today counts after 8:30 PM German time).</p>
+                                <p id="err-date" class="rcp-field-error" hidden></p>
+                            </div>
+
+                            <div class="rcp-field">
+                                <div class="rcp-label-row">
+                                    <label for="f-topic" class="rcp-label">Topic</label>
+                                    <span id="count-topic" class="rcp-counter" aria-live="off">0 / 100</span>
+                                </div>
+                                <input id="f-topic" name="topic" type="text" class="rcp-input" autocomplete="off" required placeholder="e.g. Trusting God in every season" aria-describedby="hint-topic">
+                                <p id="hint-topic" class="rcp-hint">A short title for what was shared.</p>
+                                <p id="err-topic" class="rcp-field-error" hidden></p>
+                            </div>
+
+                            <div class="rcp-field">
+                                <div class="rcp-label-row">
+                                    <label for="f-passage" class="rcp-label">Bible passage <span class="rcp-optional">(optional)</span></label>
+                                    <span id="count-passage" class="rcp-counter" aria-live="off">0 / 80</span>
+                                </div>
+                                <input id="f-passage" name="passage" type="text" class="rcp-input" autocomplete="off" placeholder="e.g. Proverbs 3:5-6" aria-describedby="hint-passage">
+                                <p id="hint-passage" class="rcp-hint">Leave blank if no single passage was used.</p>
+                                <p id="err-passage" class="rcp-field-error" hidden></p>
+                            </div>
+
+                            <div class="rcp-field">
+                                <div class="rcp-label-row">
+                                    <label for="f-summary" class="rcp-label">Summary</label>
+                                    <span id="count-summary" class="rcp-counter" aria-live="off">0 / 1200</span>
+                                </div>
+                                <textarea id="f-summary" name="summary" rows="6" class="rcp-textarea" required placeholder="What the topic was, what stood out, and one encouragement for the week." aria-describedby="hint-summary"></textarea>
+                                <p id="hint-summary" class="rcp-hint">3 to 5 sentences are enough. Please don't include names, prayer requests or personal stories without permission.</p>
+                                <p id="err-summary" class="rcp-field-error" hidden></p>
+                            </div>
+
+                            <div class="rcp-field">
+                                <div class="rcp-label-row">
+                                    <label for="f-verse" class="rcp-label">Key verse <span class="rcp-optional">(optional)</span></label>
+                                    <span id="count-verse" class="rcp-counter" aria-live="off">0 / 300</span>
+                                </div>
+                                <textarea id="f-verse" name="verse" rows="3" class="rcp-textarea rcp-textarea--short" placeholder="e.g. Trust in the LORD with all your heart..." aria-describedby="hint-verse"></textarea>
+                                <p id="hint-verse" class="rcp-hint">Shown as a highlighted quote below the summary.</p>
+                                <p id="err-verse" class="rcp-field-error" hidden></p>
+                            </div>
+
+                            <div class="rcp-field">
+                                <label for="f-photo" class="rcp-label">Photo <span class="rcp-optional">(optional)</span></label>
+                                <input id="f-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" class="rcp-file-input" aria-describedby="hint-photo">
+                                <p id="hint-photo" class="rcp-hint">Only use photos where everyone shown has agreed. Take extra care with anyone under 18.</p>
+                                <p id="err-photo" class="rcp-field-error" hidden></p>
+
+                                <div id="photo-thumb-box" class="rcp-thumb-box" hidden>
+                                    <img id="photo-thumb-img" class="rcp-thumb-img" alt="Selected photo preview">
+                                    <div class="rcp-thumb-meta">
+                                        <span id="photo-thumb-caption" class="rcp-thumb-caption">Photo ready (location data removed).</span>
+                                        <button id="photo-remove" type="button" class="rcp-btn rcp-btn--danger">Remove photo</button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="rcp-form-actions">
+                                <button id="publish-btn" type="submit" class="rcp-btn rcp-btn--primary">Publish recap</button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <section class="rcp-card rcp-panel" aria-labelledby="live-panel-heading">
+                        <div class="rcp-panel-head">
+                            <h2 id="live-panel-heading" class="rcp-panel-title">On the page now</h2>
+                        </div>
+                        <div class="rcp-live-list">
+                            <div class="rcp-live-item">
+                                <span class="rcp-live-tag">Published</span>
+                                <p id="live-current-topic" class="rcp-live-topic">Loading&hellip;</p>
+                                <p id="live-current-date" class="rcp-live-date"></p>
+                            </div>
+                            <div id="live-prev-item" class="rcp-live-item" hidden>
+                                <span class="rcp-live-tag rcp-live-tag--prev">Previous recap</span>
+                                <p id="live-prev-topic" class="rcp-live-topic"></p>
+                                <p id="live-prev-date" class="rcp-live-date"></p>
+                            </div>
+                        </div>
+                        <div id="undo-wrap" class="rcp-undo-wrap" hidden>
+                            <button id="undo-btn" type="button" class="rcp-btn rcp-btn--outline">Undo: bring back the previous recap</button>
+                        </div>
+                    </section>
+                </div>
+
+                <aside class="rcp-preview-col" aria-labelledby="preview-heading">
+                    <div class="rcp-preview-label-row">
+                        <h2 id="preview-heading" class="rcp-preview-eyebrow">Live preview</h2>
+                        <span class="rcp-preview-note">Updates as you type</span>
+                    </div>
+                    <div id="preview-container"></div>
+                </aside>
+            </div>
+        </section>
+    </main>
+
+    <!-- In-page dialogs -->
+    <dialog id="publish-dialog" class="rcp-dialog" aria-labelledby="publish-dialog-title">
+        <div class="rcp-dialog-inner">
+            <h2 id="publish-dialog-title" class="rcp-dialog-title">Publish this recap?</h2>
+            <p class="rcp-dialog-text">This replaces the recap visitors see now.</p>
+            <div class="rcp-dialog-actions">
+                <button id="publish-cancel" type="button" class="rcp-btn rcp-btn--ghost">Cancel</button>
+                <button id="publish-confirm" type="button" class="rcp-btn rcp-btn--primary">Publish recap</button>
+            </div>
+        </div>
+    </dialog>
+
+    <dialog id="undo-dialog" class="rcp-dialog" aria-labelledby="undo-dialog-title">
+        <div class="rcp-dialog-inner">
+            <h2 id="undo-dialog-title" class="rcp-dialog-title">Bring back the previous recap?</h2>
+            <p id="undo-dialog-text" class="rcp-dialog-text">This will restore the previous recap on the public Friday Recap page.</p>
+            <div class="rcp-dialog-actions">
+                <button id="undo-cancel" type="button" class="rcp-btn rcp-btn--ghost">Cancel</button>
+                <button id="undo-confirm" type="button" class="rcp-btn rcp-btn--outline">Bring back previous recap</button>
+            </div>
+        </div>
+    </dialog>
+
+    <dialog id="load-dialog" class="rcp-dialog" aria-labelledby="load-dialog-title">
+        <div class="rcp-dialog-inner">
+            <h2 id="load-dialog-title" class="rcp-dialog-title">Replace your current draft?</h2>
+            <p class="rcp-dialog-text">Loading the published recap will replace what you have typed in the form.</p>
+            <div class="rcp-dialog-actions">
+                <button id="load-cancel" type="button" class="rcp-btn rcp-btn--ghost">Keep my draft</button>
+                <button id="load-confirm" type="button" class="rcp-btn rcp-btn--outline">Load current recap</button>
+            </div>
+        </div>
+    </dialog>
+
+    <footer class="rcp-footer">
+        <p>&copy; 2026 Bethel Youth United &middot; <a href="../index.html">Back to site</a> &middot; <a href="../friday-recap/">Friday Recap</a></p>
+    </footer>
+
+    <!-- PREVIEW ONLY: never copy to the live site -->
+    <div role="note" class="rcp-preview-badge">PREVIEW &ndash; not the live site</div>
+
+    <script src="../assets/recap-store.js"></script>
+    <script src="../assets/recap-page.js"></script>
+    <script src="../assets/recap-editor.js"></script>
+</body>
+</html>
