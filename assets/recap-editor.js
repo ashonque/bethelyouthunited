@@ -460,6 +460,12 @@
             loginKey.focus();
         }
 
+        function visibleNote(state) {
+            return state.live
+                ? 'Visitors see the change now.'
+                : 'It can take up to 5 minutes until visitors see the change.';
+        }
+
         function isSessionError(err) {
             return Boolean(err && err.code === 'login');
         }
@@ -690,12 +696,12 @@
             closeDialog(publishDialog);
             setBusy(true);
             showEditorError('');
-            showEditorStatus('');
+            showEditorStatus('Saving\u2026');
 
             store.publish(getFormData())
                 .then(function (state) {
                     renderLivePanel(state);
-                    showEditorStatus('Published. It can take about 5 minutes until visitors see it.', true);
+                    showEditorStatus('Published. ' + visibleNote(state), true);
                     editorStatus.focus();
                 })
                 .catch(function (err) {
@@ -706,6 +712,7 @@
                     if (err && err.fields) {
                         applyFieldErrors(err.fields);
                     }
+                    showEditorStatus('');
                     showEditorError(err && err.message ? err.message : 'Could not publish the recap.');
                     if (err && err.code === 'conflict') refreshState().catch(function () {});
                 })
@@ -736,12 +743,12 @@
             closeDialog(undoDialog);
             setBusy(true);
             showEditorError('');
-            showEditorStatus('');
+            showEditorStatus('Saving\u2026');
 
             store.undo()
                 .then(function (state) {
                     renderLivePanel(state);
-                    showEditorStatus('Restored the previous recap. It can take about 5 minutes until visitors see it.', true);
+                    showEditorStatus('Restored the previous recap. ' + visibleNote(state), true);
                     editorStatus.focus();
                 })
                 .catch(function (err) {
@@ -749,6 +756,7 @@
                         handleSessionLoss();
                         return;
                     }
+                    showEditorStatus('');
                     showEditorError(err && err.message ? err.message : 'Could not restore the previous recap.');
                     if (err && err.code === 'conflict') refreshState().catch(function () {});
                 })
@@ -773,12 +781,12 @@
             closeDialog(deleteDialog);
             setBusy(true);
             showEditorError('');
-            showEditorStatus('');
+            showEditorStatus('Saving\u2026');
 
             store.remove()
                 .then(function (state) {
                     renderLivePanel(state);
-                    showEditorStatus('Deleted. It can take about 5 minutes until it is gone for visitors.', true);
+                    showEditorStatus('Deleted. ' + visibleNote(state), true);
                     editorStatus.focus();
                 })
                 .catch(function (err) {
@@ -786,6 +794,7 @@
                         handleSessionLoss();
                         return;
                     }
+                    showEditorStatus('');
                     showEditorError(err && err.message ? err.message : 'Could not delete the recap.');
                     if (err && err.code === 'conflict') refreshState().catch(function () {});
                 })

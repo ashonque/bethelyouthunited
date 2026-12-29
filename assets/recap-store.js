@@ -13,7 +13,8 @@
     var REPO = 'ashonque/friday-recap';
     var FILE = 'recap.json';
     var BRANCH = 'main';
-    var PUBLIC_URL = 'https://raw.githubusercontent.com/' + REPO + '/' + BRANCH + '/' + FILE;
+    /* GitHub may hand out a copy of this address that is up to 5 minutes old. */
+    var COPY_URL = 'https://raw.githubusercontent.com/' + REPO + '/' + BRANCH + '/' + FILE;
     var API = 'https://api.github.com/repos/' + REPO + '/';
     /* Only keys that can be limited to one repository; the older kind opens the whole account. */
     var KEY_FORMAT = /^github_pat_[A-Za-z0-9_]{40,200}$/;
@@ -24,6 +25,8 @@
     var key = '';
     var state = null;   /* { current, previous } as last seen by the editor */
     var fileSha = '';   /* version of recap.json that the state belongs to */
+    var shown = null;   /* file text the public page shows right now */
+    var channel = 'BroadcastChannel' in window ? new BroadcastChannel('byu-friday-recap') : null;
 
     /* Most recent Friday (YYYY-MM-DD) in Germany; today counts once the meeting has started (20:30). */
     function lastFriday(now) {
@@ -78,6 +81,36 @@
         } catch (e) {
             return null;
         }
+    }
+
+    async function read(url, headers) {
+        var response = await fetch(url, { headers: headers || {}, cache: 'no-store', credentials: 'omit' });
+        if (!response.ok) throw new Error('The recap could not be loaded.');
+        return response.text();
+    }
+
+    /* The newest version, about 2 seconds after saving. The changing address avoids stored copies.
+       GitHub allows 60 of these per hour and internet connection, so callers need a fallback. */
+    function readNewest() {
+        return read(API + 'contents/' + FILE + '?ref=' + BRANCH + '&t=' + Date.now() + Math.random().toString(36).slice(2),
+            { 'Accept': 'application/vnd.github.raw+json' });
+    }
+
+    function wait(ms) {
+        return new Promise(function (resolve) { setTimeout(resolve, ms); });
+    }
+
+    /* Reads like a visitor until the saved text appears. False: visitors may need up to 5 minutes. */
+    async function visitorsSee(text) {
+        for (var i = 0; i < 6; i++) {
+            try {
+                if (await readNewest() === text) return true;
+            } catch (e) {
+                return false;
+            }
+            await wait(700);
+        }
+        return false;
     }
 
     function toBase64(text) {
@@ -149,9 +182,10 @@
 
     /* Saving null takes the recap off the page. */
     async function save(recap) {
+        var text = JSON.stringify(recap || {}, null, 2) + '\n';
         var result = await github('contents/' + FILE, 'PUT', {
             message: 'Update Friday Recap',
-            content: toBase64(JSON.stringify(recap || {}, null, 2) + '\n'),
+            content: toBase64(text),
             sha: fileSha,
             branch: BRANCH,
             committer: AUTHOR,
@@ -159,7 +193,8 @@
         });
         fileSha = result.content.sha;
         state = { current: recap, previous: state.current };
-        return state;
+        if (channel) channel.postMessage(text);
+        return { current: state.current, previous: state.previous, live: await visitorsSee(text) };
     }
 
     window.RecapStore = {
@@ -169,9 +204,51 @@
 
         /* Public: the one recap visitors see (or null). */
         getCurrent: async function () {
-            var response = await fetch(PUBLIC_URL, { cache: 'no-cache', credentials: 'omit' });
-            if (!response.ok) throw new Error('The recap could not be loaded.');
-            return parse(await response.text());
+            try {
+                shown = await readNewest();
+            } catch (e) {
+                shown = await read(COPY_URL);
+            }
+            return parse(shown);
+        },
+
+        /* Calls back with the new recap (or null) whenever it changes while the page is open. */
+        onChange: function (callback) {
+            var lastAsk = Date.now(), lastCopy = null;
+
+            function show(text) {
+                if (text === shown) return;
+                shown = text;
+                callback(parse(text));
+            }
+
+            /* Coming back to the page */
+            function refresh() {
+                if (document.hidden || Date.now() - lastAsk < 10000) return;
+                lastAsk = Date.now();
+                readNewest().then(show, function () {});
+            }
+            document.addEventListener('visibilitychange', refresh);
+            window.addEventListener('focus', refresh);
+
+            /* Editor open in the same browser: update at once */
+            if (channel) {
+                channel.onmessage = function (e) {
+                    lastAsk = Date.now();
+                    if (typeof e.data === 'string') show(e.data);
+                };
+            }
+
+            /* Page left open: watch the stored copy, which has no hourly limit */
+            setInterval(function () {
+                if (document.hidden) return;
+                read(COPY_URL).then(function (copy) {
+                    var before = lastCopy;
+                    lastCopy = copy;
+                    if (copy === before || copy === shown) return;
+                    return readNewest().then(show, function () { if (before !== null) show(copy); });
+                }).catch(function () {});
+            }, 60000);
         },
 
         /* Editor only */

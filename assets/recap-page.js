@@ -360,16 +360,7 @@
                 })
                 .then(function (recap) {
                     if (thisLoad !== activeLoad) return;
-                    if (!recap || (!normalizeText(recap.topic) && !normalizeText(recap.summary))) {
-                        renderEmpty();
-                        return;
-                    }
-                    clearElement(root);
-                    var article = document.createElement('article');
-                    article.id = 'recap-article';
-                    article.className = 'rcp-card rcp-article';
-                    root.appendChild(article);
-                    renderRecap(article, recap);
+                    renderResult(recap);
                 })
                 .catch(function () {
                     if (thisLoad !== activeLoad) return;
@@ -377,10 +368,26 @@
                 });
         }
 
+        function renderResult(recap) {
+            if (!recap || (!normalizeText(recap.topic) && !normalizeText(recap.summary))) {
+                renderEmpty();
+                return;
+            }
+            clearElement(root);
+            var article = document.createElement('article');
+            article.id = 'recap-article';
+            article.className = 'rcp-card rcp-article';
+            root.appendChild(article);
+            renderRecap(article, recap);
+        }
+
         loadRecap();
 
         if (window.RecapStore && typeof window.RecapStore.onChange === 'function') {
-            window.RecapStore.onChange(loadRecap);
+            window.RecapStore.onChange(function (recap) {
+                activeLoad += 1;
+                renderResult(recap);
+            });
         }
     }
 
