@@ -4,7 +4,7 @@
  *   login.json    check value of the control ID number
  *   control.html  the page
  *   control.js    what it does; registers window.startControl
- *   visitors.js   the dashboard with the visitors of the website
+ *   visitors.js   the dashboard with the visits to the website, and collect.js, which adds them up
  * The live website uses the branch main of that repository, every other copy of the website the branch preview.
  * GitHub only hands these files out for a key that may open that repository, so the key is the real protection and
  * the ID number is an extra step. The key stays in the open tab and is sent to api.github.com only.
@@ -97,9 +97,10 @@
     }
 
     async function openControl() {
-        var parts = await Promise.all([pageFile('control.html'), pageFile('visitors.js'), pageFile('control.js')]);
+        var parts = await Promise.all([pageFile('control.html'), pageFile('collect.js'), pageFile('visitors.js'), pageFile('control.js')]);
         await runScript(parts[1]);
         await runScript(parts[2]);
+        await runScript(parts[3]);
         controlView.innerHTML = parts[0];
         loginView.hidden = true;
         controlView.hidden = false;
