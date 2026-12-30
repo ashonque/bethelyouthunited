@@ -146,6 +146,7 @@
         var website = { current: null, previous: null };
         var keptPhoto = '';     /* old photo that is wanted for the new Friday too */
         var preserveDraftOnRelogin = false;
+        var UPDATED = 'byu-updated';    /* reloaded right after the login to get the newest scripts */
         var draftSavedAt = 0;       /* 0: the text in the form is not saved as a draft */
         var hasUnsavedText = false; /* another tab may have a draft too, so only own changes are written */
         var draftFailed = false;
@@ -544,6 +545,20 @@
             });
         });
 
+        /* A tab that was open during an update of the website still runs the old scripts. */
+        async function isOutdated() {
+            try {
+                var response = await fetch(location.pathname, { cache: 'no-store', signal: AbortSignal.timeout(5000) });
+                var page = new DOMParser().parseFromString(await response.text(), 'text/html');
+                var scripts = function (doc) {
+                    return Array.from(doc.querySelectorAll('script[src]'), function (s) { return s.getAttribute('src'); }).join();
+                };
+                return response.ok && scripts(page) !== scripts(document);
+            } catch (e) {
+                return false;
+            }
+        }
+
         loginForm.addEventListener('submit', function (e) {
             e.preventDefault();
             eyeButtons.forEach(function (button) { showSecret(button, false); });
@@ -556,7 +571,13 @@
             }
             loginBtn.disabled = true;
             store.signIn(loginId.value, loginKey.value, name)
-                .then(function () {
+                .then(async function () {
+                    /* The login survives the reload. Not if typed text is waiting in the other pages. */
+                    if (!preserveDraftOnRelogin && await isOutdated()) {
+                        try { sessionStorage.setItem(UPDATED, '1'); } catch (err) { /* then the log says "Came back" */ }
+                        location.reload();
+                        return;
+                    }
                     loginId.value = '';
                     loginKey.value = '';
                     openEditor(name, false);
@@ -695,9 +716,13 @@
 
         /* After a reload the login continues, once the other pages are ready too. */
         setTimeout(function () {
-            var name = store.resume();
+            var name = store.resume(), isNew = false;
+            try {
+                isNew = sessionStorage.getItem(UPDATED) === '1';
+                sessionStorage.removeItem(UPDATED);
+            } catch (e) { /* an ordinary reload */ }
             if (name === null) showLoginView('');
-            else openEditor(name, true);
+            else openEditor(name, !isNew);
         }, 0);
     }
 

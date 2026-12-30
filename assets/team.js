@@ -26,6 +26,8 @@
     var access = {};
     var accessSha = '';
     var place = null;           /* { path, sha } of this tab's own file */
+    var isKnown = false;        /* people/ has this login */
+    var isReporting = false;
     var lastLook = 0, lastBeat = 0, lastInput = 0;
 
     function now() { return window.EditLock.now(); }
@@ -123,6 +125,22 @@
         }
     }
 
+    /* Says that this login is open. What did not work is tried again with the next tick. */
+    async function report() {
+        if (isReporting) return;
+        isReporting = true;
+        var self = me;
+        try {
+            await beat();
+            if (me === self && !isKnown) {
+                await rememberPerson();
+                if (me === self) isKnown = true;
+            }
+        } finally {
+            isReporting = false;
+        }
+    }
+
     function leave() {
         if (me && place) store.team.remove(place.path, place.sha, true).catch(function () {});
         place = null;
@@ -140,7 +158,7 @@
     function tick() {
         if (!me) return;
         if (!document.hidden || Date.now() - lastLook >= HIDDEN_LOOK_MS) look().catch(lost);
-        if (Date.now() - lastBeat >= BEAT_MS) beat().catch(lost);
+        if (!place || !isKnown || Date.now() - lastBeat >= BEAT_MS) report().catch(lost);
     }
     setInterval(tick, LOOK_MS);
     document.addEventListener('visibilitychange', function () { if (!document.hidden) tick(); });
@@ -151,14 +169,13 @@
         access = {};
         accessSha = '';
         place = null;
+        isKnown = e.detail.continued;
         lastInput = lastBeat = lastLook = Date.now();
         setRole(store.roleOf({}, me.check));
         var self = me;
         try {
             await window.EditLock.clockReady();
-            if (me === self) await look();
-            if (me === self) await register();
-            if (me === self && !e.detail.continued) await rememberPerson();
+            if (me === self) await Promise.all([look(), report()]);
         } catch (err) {
             lost(err);
         }
