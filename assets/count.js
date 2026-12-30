@@ -3,14 +3,17 @@
  * Every count loads a tiny file from a GitHub release of this project, and GitHub counts the downloads. No name,
  * number or other mark of the visitor is sent. The control page adds the counts up (collect.js there).
  * There is one file for every kind of count and weekday (German time, 0 = Sunday):
- *   view   a page was opened            s10 ... s600  the page was in view for that many seconds
- *   visit  somebody came to the site    c-DE ...      country of a visit, from the time zone of the device
+ *   view   a page was opened            s3 ... s600  the page was in view for that many seconds
+ *   visit  somebody came to the site    c-DE ...     country of a visit, from the time zone of the device
+ *
+ * The first lines of each page count view and visit at once (window.byuCount, window.byuVisit). Coming from another
+ * page of this website, or reloading, is still the same visit. GitHub counts the same address only once for a while,
+ * so every count has its own. This file adds the country and the time.
  */
 (function () {
     'use strict';
 
-    var FILES = 'https://github.com/ashonque/friday-recap/releases/download/count/';
-    var STEPS = [10, 30, 60, 120, 300, 600];
+    var STEPS = [3, 10, 30, 60, 120, 300, 600];
     var ZONES = {
         DE: 'Europe/Berlin Europe/Busingen', AT: 'Europe/Vienna', CH: 'Europe/Zurich', NL: 'Europe/Amsterdam', BE: 'Europe/Brussels',
         LU: 'Europe/Luxembourg', FR: 'Europe/Paris', GB: 'Europe/London Europe/Belfast', IE: 'Europe/Dublin', IT: 'Europe/Rome',
@@ -28,18 +31,7 @@
         NZ: 'Pacific/Auckland'
     };
 
-    /* Only on the real website, and not for programs that open pages by themselves. */
-    if (location.hostname !== 'bethelyouthunited.com' || navigator.webdriver) return;
-
-    function count(kind) {
-        var date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(new Date());
-        var weekday = new Date(date + 'T00:00:00Z').getUTCDay();
-        /* GitHub counts the same address only once for a while, so every count has its own. */
-        var once = Date.now().toString(36) + Math.random().toString(36).slice(2);
-        fetch(FILES + kind + '-' + weekday + '.gif?' + once, {
-            mode: 'no-cors', cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', keepalive: true
-        }).catch(function () { /* not counted */ });
-    }
+    if (!window.byuCount) return;       /* not the real website, or a program that opens pages by itself */
 
     function country() {
         var zone = '';
@@ -47,27 +39,17 @@
         return Object.keys(ZONES).find(function (code) { return ZONES[code].split(' ').indexOf(zone) !== -1; }) || 'other';
     }
 
-    /* Coming from another page of this website, or reloading, is still the same visit. */
-    function isNewVisit() {
-        var entry = performance.getEntriesByType('navigation')[0];
-        return document.referrer.indexOf(location.origin + '/') !== 0 && !(entry && entry.type !== 'navigate');
-    }
-
     var seconds = 0, next = 0, isStarted = false;
 
     function start() {
         if (isStarted || document.hidden) return;
         isStarted = true;
-        count('view');
-        if (isNewVisit()) {
-            count('visit');
-            count('c-' + country());
-        }
+        if (window.byuVisit === 'new') window.byuCount('c-' + country());
         var timer = setInterval(function () {
             if (document.hidden) return;
             seconds++;
             if (seconds < STEPS[next]) return;
-            count('s' + STEPS[next++]);
+            window.byuCount('s' + STEPS[next++]);
             if (next === STEPS.length) clearInterval(timer);
         }, 1000);
     }

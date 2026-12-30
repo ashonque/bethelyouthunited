@@ -2,6 +2,30 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <!-- Counts the visit before anything else loads, so that even a very short one counts. Explained in assets/count.js -->
+    <script>
+        (function () {
+            if (location.hostname !== 'bethelyouthunited.com' || navigator.webdriver) return;
+            var entry = performance.getEntriesByType('navigation')[0];
+            var isNew = document.referrer.indexOf(location.origin + '/') !== 0 && !(entry && entry.type !== 'navigate');
+            window.byuCount = function (kind) {
+                var date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(new Date());
+                fetch('https://github.com/ashonque/friday-recap/releases/download/count/' + kind + '-' + new Date(date).getUTCDay() + '.gif?' +
+                    Date.now().toString(36) + Math.random().toString(36).slice(2), {
+                    mode: 'no-cors', cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', keepalive: true
+                }).catch(function () {});
+            };
+            function start() {
+                if (document.hidden || window.byuVisit) return;
+                window.byuVisit = isNew ? 'new' : 'same';
+                byuCount('view');
+                if (isNew) byuCount('visit');
+            }
+            document.addEventListener('visibilitychange', start);
+            start();
+        })();
+    </script>
+    <script async src="../assets/count.js?v=2"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
     <title>Friday Recap | Bethel Youth United</title>
     <meta name="description" content="Read a short summary of what Bethel Youth United shared together last Friday.">
@@ -73,6 +97,5 @@
 
     <script src="../assets/recap-store.js?v=17"></script>
     <script src="../assets/recap-page.js?v=14"></script>
-    <script src="../assets/count.js?v=1"></script>
 </body>
 </html>

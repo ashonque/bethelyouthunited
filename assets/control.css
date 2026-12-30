@@ -218,7 +218,7 @@ button.ctl-tile[aria-pressed="true"] {
     overflow-wrap: anywhere;
 }
 
-.ctl-bars-share {
+.ctl-bars-share { white-space: nowrap;
     text-align: right;
     font-variant-numeric: tabular-nums;
     color: var(--ed-muted);
