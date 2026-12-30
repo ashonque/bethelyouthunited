@@ -1,11 +1,11 @@
 /* Only one person edits at a time; everybody else who is logged in can read.
  *
- * "Start editing" writes { token, id, name, beat } into a small private file (RecapStore.lockFile), "Stop editing"
+ * "Start editing" writes { token, id, name, beat } into a small private file (RecapStore.team), "Stop editing"
  * empties it. GitHub refuses a change that is based on an old version, so two people can never both win.
  * While editing, the file is touched about every minute. If that stops (computer off, no internet), the place is free
  * again after three minutes. Everything inside [data-needs-editing] is switched off while reading.
  *
- * Exports window.EditLock { mine, whileEditing, leave }. Sends 'byu-editing' { mine } when that changes and
+ * Exports window.EditLock { mine, whileEditing, leave, holder, now, clockReady }. Sends 'byu-editing' { mine } when that changes and
  * 'byu-refresh' when the website may have changed.
  */
 (function () {
@@ -15,6 +15,7 @@
     var BEAT_MS = 45000;
     var GONE_MS = 3 * 60000;
     var IDLE_MS = 30 * 60000;       /* an editor who does nothing for this long makes room */
+    var FILE = 'editing.json';
     var RELOADED = 'byu-editing';   /* this tab was editing before the reload */
 
     var store = window.RecapStore, ui = window.EditorShell;
@@ -25,13 +26,14 @@
     var active = false;     /* somebody is logged in on this page */
     var mode = '';          /* 'checking', 'failed', 'free', 'other' or 'mine' */
     var token = '';         /* identifies this tab while it is editing */
-    var lock = {};          /* the file: { token, id, name, beat, saved: counts saves, n: counts changes } */
+    var lock = {};          /* the file: { token, id, name, sid: login, beat, saved: counts saves, n: counts changes } */
     var sha = '';
     var seenAt = 0;         /* when this version of the file was first seen */
     var offset = null;      /* server time minus the time of this device */
     var isBusy = false;
     var lastInput = 0, lastBeat = 0;
     var queue = Promise.resolve();
+    var clock = Promise.resolve();
 
     /* One change after the other */
     function inTurn(task) {
@@ -63,19 +65,22 @@
             (self && self.id === lock.id ? ' \u2013 you, in another window \u2013' : '');
     }
 
+    function mayOnlyRead() { return window.Team.role() === 'read'; }
+
     /* Bar at the top */
     function draw() {
         var texts = {
             checking: 'Checking who is editing\u2026',
             failed: 'Could not check who is editing. You can only read for now.',
-            free: 'Nobody is editing right now. You can read everything.',
-            other: mode === 'other' ? who() + ' is editing now. You can only read until they stop.' : '',
+            free: 'Nobody is editing right now. ' + (mayOnlyRead() ? 'Your ID number can read, but not edit.' : 'You can read everything.'),
+            other: mode === 'other' ? who() + ' is editing now. You can only read' + (mayOnlyRead() ? '.' : ' until they stop.') : '',
             mine: 'You are editing now. The others can only read.'
         };
         if (textEl.textContent !== texts[mode]) textEl.textContent = texts[mode];
         bar.className = 'ed-lock is-' + mode;
         button.textContent = mode === 'mine' ? 'Stop editing' : mode === 'failed' ? 'Try again' : 'Start editing';
         button.classList.toggle('ed-btn--primary', mode === 'free');
+        button.hidden = mayOnlyRead() && mode !== 'mine' && mode !== 'failed';
         button.disabled = isBusy || mode === 'other' || mode === 'checking';
     }
 
@@ -115,21 +120,21 @@
     }
 
     async function look() {
-        var file = await store.lockFile.read();
+        var file = await store.team.read(FILE);
         if (active) take(file.value, file.sha);
     }
 
     /* Changes the file. Throws an error with the code 'conflict' if somebody else was faster. */
     async function write(entry, saved) {
         var value = Object.assign({}, entry, { saved: (lock.saved || 0) + (saved || 0), n: (lock.n || 0) + 1 });
-        sha = await store.lockFile.write(value, sha);
+        sha = await store.team.write(FILE, value, sha);
         lock = value;
         seenAt = lastBeat = Date.now();
     }
 
     function myEntry() {
         var self = store.me();
-        return { token: token, id: self.id, name: self.name, beat: offset === null ? 0 : Date.now() + offset };
+        return { token: token, id: self.id, name: self.name, sid: self.sid, beat: offset === null ? 0 : Date.now() + offset };
     }
 
     function failed(err) {
@@ -139,9 +144,11 @@
 
     /* Becomes the editor if the place is free. earlier: token this tab had before a reload. */
     async function start(earlier) {
+        await window.Team.check();
         for (var tries = 0; tries < 6 && active; tries++) {
             if (tries) await wait(300 * tries);
             await look();
+            if (mayOnlyRead()) return;
             if (!active || mode === 'mine') return;
             if (mode === 'other' && lock.token !== earlier) return;
             var next = Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
@@ -249,10 +256,20 @@
     setInterval(check, LOOK_MS);
     document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
 
+    /* The site owner changed the right of this person. */
+    document.addEventListener('byu-role', function () {
+        if (!active) return;
+        draw();
+        if (mode !== 'mine' || !mayOnlyRead()) return;
+        inTurn(stop).then(function () {
+            ui.toast(statusEl, 'Your ID number can now only read. What you typed is still here.');
+        }).catch(function () {});
+    });
+
     /* Closing the tab makes room at once. After a reload, this tab continues editing if nobody was faster. */
     function letGo() {
         if (mode !== 'mine') return;
-        store.lockFile.write({ saved: lock.saved || 0, n: (lock.n || 0) + 1 }, sha, true).catch(function () {});
+        store.team.write(FILE, { saved: lock.saved || 0, n: (lock.n || 0) + 1 }, sha, true).catch(function () {});
     }
     window.addEventListener('pagehide', letGo);
     window.addEventListener('pageshow', function (e) { if (e.persisted && active) location.reload(); });
@@ -268,21 +285,29 @@
         lock = {};
         sha = '';
         setMode('checking');
+        clock = readClock();
         busy(async function () {
-            await readClock();
+            await clock;
             await (earlier ? start(earlier) : look());
         }, 'Could not check who is editing.');
     });
 
     window.EditLock = {
         mine: function () { return mode === 'mine'; },
+        /* { id, name, sid } of the person who is editing, or null */
+        holder: function () { return mode === 'mine' || mode === 'other' ? lock : null; },
+        /* Time of the web server in ms, once clockReady() is done */
+        now: function () { return Date.now() + (offset || 0); },
+        clockReady: function () { return clock; },
 
         /* Runs a save, but only if this tab is still the one that is editing. */
         whileEditing: function (save) {
             return inTurn(async function () {
+                if (mode === 'mine') await window.Team.check();
                 if (mode === 'mine') await look();
-                if (mode !== 'mine') {
+                if (mode !== 'mine' || mayOnlyRead()) {
                     var err = new Error(mode === 'other' ? who() + ' is editing now, so this was not saved.'
+                        : mayOnlyRead() ? 'This was not saved. Your ID number can read, but not edit.'
                         : 'This was not saved. Please click \u201CStart editing\u201D first.');
                     err.code = 'not-editing';
                     throw err;

@@ -1,0 +1,155 @@
+/* Control page (editorcontrol/). Colours, buttons and cards come from editor.css. */
+.ctl-login {
+    justify-content: center;
+}
+
+.ctl-login .ed-login-card {
+    max-width: 28rem;
+}
+
+.ctl {
+    min-height: 100vh;
+    background: var(--ed-bg);
+}
+
+.ctl-top {
+    position: sticky;
+    top: 0;
+}
+
+.ctl-top-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+}
+
+.ctl-main {
+    max-width: 84rem;
+    margin: 0 auto;
+    padding: clamp(1.5rem, 3vw, 2.5rem) clamp(1.1rem, 2.5vw, 2.25rem) 5rem;
+}
+
+/* People, rights and the login history */
+.ed-team {
+    padding: 1.35rem 1.45rem;
+}
+
+.ed-team--log {
+    margin-top: 1.4rem;
+}
+
+.ed-team-head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.4rem 0.75rem;
+    margin-bottom: 0.85rem;
+}
+
+.ed-person {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem 0.9rem;
+    padding: 0.85rem 0;
+    border-top: 1px solid var(--ed-border);
+}
+
+.ed-person-text {
+    flex: 1 1 11rem;
+    min-width: 0;
+}
+
+.ed-person-name {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.3rem 0.55rem;
+    overflow-wrap: anywhere;
+    color: var(--ed-text);
+}
+
+.ed-person-note {
+    margin-top: 0.15rem;
+    font-size: max(0.88rem, 12.5px);
+    line-height: 1.45;
+    color: var(--ed-muted);
+}
+
+.ed-select {
+    flex: 0 0 auto;
+    padding: 0;
+}
+
+.ed-select select {
+    min-height: 2.65rem;
+    padding: 0.35rem 0.85rem;
+    border: 0;
+    border-radius: inherit;
+    background: var(--ed-input);
+    color: var(--ed-text);
+    font: inherit;
+    font-size: max(0.95rem, 14px);
+    cursor: pointer;
+}
+
+.ed-select select:disabled {
+    cursor: default;
+}
+
+.ed-body .ed-select select:focus-visible {
+    outline: none;
+}
+
+.ed-team-help {
+    margin-top: 0.4rem;
+    padding-top: 0.95rem;
+    border-top: 1px solid var(--ed-border);
+    list-style: none;
+    display: grid;
+    gap: 0.25rem;
+    font-size: max(0.88rem, 12.5px);
+    line-height: 1.5;
+    color: var(--ed-muted);
+}
+
+.ed-team-help strong {
+    color: var(--ed-text);
+    font-weight: 600;
+}
+
+.ed-log-scroll {
+    max-height: 26rem;
+    overflow: auto;
+    scrollbar-width: thin;
+}
+
+.ed-log {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: max(0.92rem, 13px);
+}
+
+.ed-log :is(th, td) {
+    padding: 0.55rem 1rem 0.55rem 0;
+    border-bottom: 1px solid var(--ed-border);
+    text-align: left;
+    vertical-align: top;
+}
+
+.ed-log td {
+    overflow-wrap: anywhere;
+}
+
+.ed-log :is(th, td):is(:nth-child(1), :nth-child(2), :nth-child(5)) {
+    white-space: nowrap;
+}
+
+.ed-log th {
+    position: sticky;
+    top: 0;
+    background: var(--ed-surface);
+    font-weight: 500;
+    color: var(--ed-muted);
+}
+

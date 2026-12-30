@@ -458,12 +458,25 @@
             preserveDraftOnRelogin = true;
             window.LoginLog.lost();
             window.EditLock.leave();
+            window.Team.leave();
             showLoginView('Your key no longer works. Please log in again; what you typed is still here.');
             (loginName.value.trim() ? loginId : loginName).focus();
         }
 
         /* The other pages noticed that the key stopped working. */
         document.addEventListener('byu-login-lost', handleSessionLoss);
+
+        /* The site owner ended this login on the control page. */
+        document.addEventListener('byu-logged-out', function (e) {
+            if (editorView.hidden) return;
+            if (hasUnsavedText) saveDraft();
+            preserveDraftOnRelogin = true;
+            window.EditLock.leave();
+            window.Team.leave();
+            window.LoginLog.end('Logged in, then logged out by the site owner').catch(function () {});
+            store.signOut();
+            showLoginView(e.detail.message);
+        });
 
         function openEditor(name, continued) {
             byId('user-name').textContent = name;
@@ -475,7 +488,7 @@
             ui.showAlert(errorEl, '');
             loginView.hidden = true;
             editorView.hidden = false;
-            document.dispatchEvent(new CustomEvent('byu-login', { detail: { keepDraft: preserveDraftOnRelogin } }));
+            document.dispatchEvent(new CustomEvent('byu-login', { detail: { keepDraft: preserveDraftOnRelogin, continued: continued } }));
 
             var keepsTyped = preserveDraftOnRelogin && !isFormEmpty();
             preserveDraftOnRelogin = false;
@@ -503,6 +516,7 @@
             if (isBusy) return;
             if (hasUnsavedText) saveDraft();
             window.EditLock.leave();
+            window.Team.leave();
             window.LoginLog.end().catch(function () {});
             store.signOut();
             preserveDraftOnRelogin = false;

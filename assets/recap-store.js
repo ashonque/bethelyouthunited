@@ -28,8 +28,10 @@
             '4d80c76e141683d2dfe0151aafc69c7ec5bc855605f67fe6ccf55f6f5736406c'
         ]
     };
-    var LOCK_FILE = 'https://api.github.com/repos/ashonque/bethelyouthunited-editor-log/contents/editing.json';
-    var LOCK_BRANCH = 'editing';    /* its own branch, so it never gets in the way of the login log */
+    var TEAM = 'https://api.github.com/repos/ashonque/bethelyouthunited-editor-log/';
+    /* GitHub refuses two changes to one branch at the same moment. A closing tab sends two, so they are apart,
+       and both are apart from the login log. */
+    function teamBranch(path) { return path === 'editing.json' ? 'editing' : 'team'; }
     var AUTHOR = { name: 'Friday Recap Editor', email: 'noreply@bethelyouthunited.com' };
     var LIMITS = { topic: 100, passage: 80, summary: 1200, verse: 300 };
     var MAX_PHOTO_CHARS = 700000;
@@ -90,7 +92,7 @@
        Removing a check value from ID_CHECK ends the login of that person only. */
     var LOGIN = 'byu-login', LEFT = 'byu-left';
     var RELOAD_MS = 30000;
-    var me = null;      /* { id, name } */
+    var me = null;      /* { id, name, check, sid: identifies this login, since: time in ms } */
 
     function savedLogin() {
         try {
@@ -99,15 +101,15 @@
             sessionStorage.removeItem(LEFT);
             if (left && Date.now() - left > RELOAD_MS) return null;
             return saved && ID_CHECK.hashes.indexOf(saved.check) !== -1 && KEY_FORMAT.test(saved.key) &&
-                typeof saved.name === 'string' && typeof saved.id === 'string' ? saved : null;
+                typeof saved.name === 'string' && typeof saved.id === 'string' && typeof saved.sid === 'string' && saved.since > 0 ? saved : null;
         } catch (e) {
             return null;
         }
     }
 
-    function rememberLogin(name, check) {
+    function rememberLogin() {
         try {
-            sessionStorage.setItem(LOGIN, JSON.stringify({ key: key, id: me.id, name: name, check: check }));
+            sessionStorage.setItem(LOGIN, JSON.stringify(Object.assign({ key: key }, me)));
         } catch (e) { /* storage not allowed: logged in until the next reload */ }
     }
 
@@ -465,16 +467,22 @@
             key = '';
             throw fail('Please log in first.', 'login');
         }
+        var problem = refusal(response);
+        problem.status = response.status;
+        throw problem;
+    }
+
+    function refusal(response) {
         if (response.status === 409) {
-            throw fail('Someone else changed the recap in the meantime. Please check \u201COn the page now\u201D, then try again.', 'conflict');
+            return fail('Someone else changed the recap in the meantime. Please check \u201COn the page now\u201D, then try again.', 'conflict');
         }
         if (response.status === 429 || response.headers.get('x-ratelimit-remaining') === '0' || response.headers.get('retry-after')) {
-            throw fail('GitHub is asking us to slow down. Please try again in a few minutes.');
+            return fail('GitHub is asking us to slow down. Please try again in a few minutes.');
         }
         if (response.status === 403 || response.status === 404) {
-            throw fail('This key is not allowed to save the recap. Please ask the site owner for a new one.', 'denied');
+            return fail('This key is not allowed to save the recap. Please ask the site owner for a new one.', 'denied');
         }
-        throw fail('GitHub could not do this right now (error ' + response.status + '). Please try again.');
+        return fail('GitHub could not do this right now (error ' + response.status + '). Please try again.');
     }
 
     /* One public file: how visitors read it, and how the editor changes it.
@@ -591,6 +599,45 @@
                 }, 60000);
             }
         };
+    }
+
+    /* A missing file is empty and has no version. */
+    function parseTeam(content) {
+        var value = null;
+        try { value = JSON.parse(fromBase64(content)); } catch (e) { /* damaged: like an empty file */ }
+        return value && typeof value === 'object' ? value : {};
+    }
+
+    function teamBody(path, sha) {
+        var body = { message: 'Update editor team', branch: teamBranch(path), committer: AUTHOR, author: AUTHOR };
+        if (sha) body.sha = sha;
+        return body;
+    }
+
+    var team = {
+        read: async function (path) {
+            try {
+                var file = await github(TEAM + 'contents/' + path + '?ref=' + teamBranch(path) + '&t=' + Date.now());
+                return { value: parseTeam(file.content), sha: file.sha };
+            } catch (err) {
+                if (err.status === 404 && path !== 'editing.json') return { value: {}, sha: '' };
+                throw err;
+            }
+        },
+        write: async function (path, value, sha, leaving) {
+            var body = teamBody(path, sha);
+            body.content = toBase64(JSON.stringify(value) + '\n');
+            return (await github(TEAM + 'contents/' + path, 'PUT', body, leaving)).content.sha;
+        },
+        remove: function (path, sha, leaving) {
+            return github(TEAM + 'contents/' + path, 'DELETE', teamBody(path, sha), leaving);
+        }
+    };
+
+    /* 'read', 'write' or 'none', as chosen on the control page; without a choice it is 'write'. */
+    function roleOf(access, check) {
+        var entry = access.people && access.people[check];
+        return entry && (entry.role === 'read' || entry.role === 'none') ? entry.role : 'write';
     }
 
     function invalid(errors) {
@@ -781,9 +828,10 @@
                 return save(key);
             },
 
-            /* Call before signing out. */
-            end: function () {
+            /* Call before signing out. result: other text than "Logged in" for the log. */
+            end: function (result) {
                 if (!session) return Promise.resolve();
+                if (result) session.result = result;
                 stop();
                 return save(key);
             },
@@ -793,10 +841,10 @@
 
             /* A login that did not work. If the key itself is good, it is saved at once. */
             failed: function (name, code, typedKey) {
-                var results = { id: 'Wrong ID number', key: 'Wrong key', denied: 'Key without permission' };
+                var results = { id: 'Wrong ID number', key: 'Wrong key', denied: 'Key without permission', blocked: 'No access' };
                 keep(newRow(name, results[code] || 'Could not connect', null));
                 typedKey = String(typedKey || '').trim();
-                if (code === 'id' && KEY_FORMAT.test(typedKey)) save(typedKey).catch(function () {});
+                if ((code === 'id' || code === 'blocked') && KEY_FORMAT.test(typedKey)) save(typedKey).catch(function () {});
             }
         };
     })();
@@ -830,8 +878,13 @@
                 key = '';
                 throw err.code === 'login' ? fail('This key is wrong, expired or was cancelled.', 'key') : err;
             }
-            me = { id: id, name: name };
-            rememberLogin(name, check);
+            var access = await team.read('access.json').catch(function () { return { value: {} }; });
+            if (roleOf(access.value, check) === 'none') {
+                key = '';
+                throw fail('This ID number has no access at the moment. Please ask the site owner.', 'blocked');
+            }
+            me = { id: id, name: name, check: check, sid: Date.now().toString(36) + Math.random().toString(36).slice(2, 10), since: Date.now() };
+            rememberLogin();
         },
         /* After a reload: continues the login of this tab. Returns its name, or null. */
         resume: function () {
@@ -841,30 +894,21 @@
                 return null;
             }
             key = saved.key;
-            me = { id: saved.id, name: saved.name };
+            me = { id: saved.id, name: saved.name, check: saved.check, sid: saved.sid, since: saved.since };
             return saved.name;
         },
-        /* { id, name } of the person who is logged in, or null */
+        /* { id, name, check, sid, since } of the person who is logged in, or null */
         me: function () { return me; },
         signOut: async function () { forgetLogin(); key = ''; recapFile.forget(); eventsFile.forget(); weeklyFile.forget(); },
         getState: recapFile.load,
 
-        /* Private file that says who is editing; edit-lock.js decides what it means. Every change needs the version
-           (sha) it is based on, so if two people try at the same moment, GitHub refuses the second one. */
-        lockFile: {
-            read: async function () {
-                var file = await github(LOCK_FILE + '?ref=' + LOCK_BRANCH + '&t=' + Date.now());
-                var value = null;
-                try { value = JSON.parse(fromBase64(file.content)); } catch (e) { /* damaged: nobody is editing */ }
-                return { value: value && typeof value === 'object' ? value : {}, sha: file.sha };
-            },
-            write: async function (value, sha, leaving) {
-                return (await github(LOCK_FILE, 'PUT', {
-                    message: 'Who is editing', content: toBase64(JSON.stringify(value) + '\n'), sha: sha,
-                    branch: LOCK_BRANCH, committer: AUTHOR, author: AUTHOR
-                }, leaving)).content.sha;
-            }
-        },
+        /* Small private files: who is editing (edit-lock.js), who is logged in and who may do what (team.js). Every
+           change needs the version (sha) it is based on, so if two people try at the same moment, GitHub refuses
+           the second one. */
+        team: team,
+        /* Check values of all ID numbers */
+        people: ID_CHECK.hashes.slice(),
+        roleOf: roleOf,
 
         publish: async function (input) {
             var checked = validate(input);

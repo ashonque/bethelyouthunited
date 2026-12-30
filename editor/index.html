@@ -23,7 +23,7 @@
     <link rel="shortcut icon" href="../favicon.ico">
 
     <link rel="stylesheet" href="../assets/recap.css?v=14">
-    <link rel="stylesheet" href="../assets/editor.css?v=3">
+    <link rel="stylesheet" href="../assets/editor.css?v=5">
 </head>
 <body class="rcp-body ed-body">
     <!-- Icons, used as <use href="#i-..."> -->
@@ -183,7 +183,7 @@
             </nav>
             <div class="ed-user">
                 <span id="user-initial" class="ed-avatar" aria-hidden="true"></span>
-                <div class="ed-user-text"><strong id="user-name"></strong><span>Editor</span></div>
+                <div class="ed-user-text"><strong id="user-name"></strong><span id="user-role">Editor</span></div>
                 <button id="logout-btn" type="button" class="ed-btn ed-logout"><svg class="ed-icon" aria-hidden="true" focusable="false"><use href="#i-logout"/></svg><span>Log out</span></button>
             </div>
         </aside>
@@ -597,11 +597,13 @@
         </div>
     </dialog>
 
-    <script src="../assets/recap-store.js?v=15"></script>
+    <script src="../assets/recap-store.js?v=17"></script>
     <script src="../assets/recap-page.js?v=14"></script>
-    <script src="../assets/editor-shell.js?v=1"></script>
-    <script src="../assets/edit-lock.js?v=1"></script>
-    <script src="../assets/recap-editor.js?v=16"></script>
+    <script src="../assets/editor-ui.js?v=1"></script>
+    <script src="../assets/editor-shell.js?v=3"></script>
+    <script src="../assets/edit-lock.js?v=3"></script>
+    <script src="../assets/team.js?v=2"></script>
+    <script src="../assets/recap-editor.js?v=18"></script>
     <script src="../assets/calendar-editor.js?v=5"></script>
     <script src="../assets/weekly-editor.js?v=3"></script>
 </body>

@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
+    <title>BYU Editor Control</title>
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="referrer" content="no-referrer">
+    <!-- Only the login is here. The control page itself is in a private repository and is loaded with the key,
+         which is why scripts from blob: are allowed. The page talks only to GitHub. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob:; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+    <meta name="theme-color" content="#0e100f">
+
+    <link rel="icon" href="../favicon.ico" sizes="any">
+    <link rel="icon" type="image/png" sizes="16x16" href="../favicon-16x16.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="../favicon-32x32.png">
+    <link rel="icon" type="image/png" sizes="48x48" href="../favicon-48x48.png">
+    <link rel="icon" type="image/png" sizes="96x96" href="../favicon-96x96.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="../favicon-192x192.png">
+    <link rel="icon" type="image/png" sizes="512x512" href="../favicon-512x512.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png">
+    <link rel="shortcut icon" href="../favicon.ico">
+
+    <link rel="stylesheet" href="../assets/recap.css?v=14">
+    <link rel="stylesheet" href="../assets/editor.css?v=5">
+    <link rel="stylesheet" href="../assets/control.css?v=1">
+</head>
+<body class="rcp-body ed-body">
+    <!-- Icons, used as <use href="#i-..."> -->
+    <svg class="ed-sprite" aria-hidden="true" focusable="false">
+        <symbol id="i-cross" viewBox="0 0 24 24"><path d="M10.4 2h3.2v5.2H19v3.1h-5.4V22h-3.2V10.3H5V7.2h5.4z" fill="currentColor" stroke="none"/></symbol>
+        <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4.500 12h15M13.500 6l6 6-6 6"/></symbol>
+        <symbol id="i-hash" viewBox="0 0 24 24"><path d="M9.800 3.500L7.500 20.500M16.500 3.500l-2.300 17M4 9h16.500M3.500 15.500H20"/></symbol>
+        <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="16" r="4.500"/><path d="M11.300 12.700L20 4M16 8l3 3"/></symbol>
+        <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.500" width="14" height="10" rx="2"/><path d="M8 10.500V7.500a4 4 0 0 1 8 0v3"/></symbol>
+        <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7.500 2.700v5.800c0 4.500-3 7.900-7.500 9.500-4.500-1.600-7.500-5-7.500-9.500V5.700z"/></symbol>
+        <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.600-7 10-7 10 7 10 7-3.600 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+        <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9.500 4H5.300A1.300 1.300 0 0 0 4 5.300v13.400A1.300 1.300 0 0 0 5.300 20h4.200M15.500 16l4-4-4-4M19.500 12H9.500"/></symbol>
+        <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v4.700a1.300 1.300 0 0 1-1.300 1.300H5.300A1.300 1.300 0 0 1 4 18.700V7.300A1.300 1.300 0 0 1 5.300 6H10"/></symbol>
+        <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.500v5.500M12 16.300v.1"/></symbol>
+        <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M19.500 10A7.800 7.800 0 0 0 5.500 8M5 4v4.200h4.200M4.500 14a7.800 7.800 0 0 0 14 2M19 20v-4.200h-4.200"/></symbol>
+        <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.300l2.800 2.800L16 9.700"/></symbol>
+    </svg>
+
+    <noscript>
+        <div class="rcp-card rcp-card--gold rcp-state-card">
+            <h1 class="rcp-state-title">JavaScript is required</h1>
+            <p class="rcp-state-text">Please enable JavaScript in your browser to use this page.</p>
+        </div>
+    </noscript>
+
+    <div id="login-view" class="ed-login ctl-login" hidden>
+        <main class="ed-login-side">
+            <div class="ed-login-card">
+                <div class="ed-login-badge" aria-hidden="true"><svg class="ed-icon" aria-hidden="true" focusable="false"><use href="#i-shield"/></svg></div>
+                <h1 class="ed-login-title">Editor Control</h1>
+                <p class="ed-login-subtitle">Only for the site owner.</p>
+
+                <div id="login-error" class="ed-alert" role="alert" hidden></div>
+
+                <form id="login-form" class="ed-login-form" novalidate>
+                    <div class="ed-field">
+                        <label for="login-id" class="ed-label">Control ID number</label>
+                        <div class="ed-control"><svg class="ed-icon" aria-hidden="true" focusable="false"><use href="#i-hash"/></svg>
+                            <input id="login-id" name="id-number" type="password" inputmode="numeric" autocomplete="off" maxlength="20" required>
+                            <button type="button" class="ed-eye" data-shows="login-id" aria-label="Show ID number" aria-pressed="false"><svg class="ed-icon" aria-hidden="true" focusable="false"><use href="#i-eye"/></svg></button>
+                        </div>
+                    </div>
+
+                    <div class="ed-field">
+                        <label for="login-key" class="ed-label">Control key</label>
+                        <!-- The name lets password managers keep this key apart from the editor key. -->
+                        <input type="text" name="username" value="editor-control" autocomplete="username" hidden>
+                        <div class="ed-control"><svg class="ed-icon" aria-hidden="true" focusable="false"><use href="#i-key"/></svg>
+                            <input id="login-key" name="password" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" maxlength="300" required aria-describedby="hint-key">
+                            <button type="button" class="ed-eye" data-shows="login-key" aria-label="Show control key" aria-pressed="false"><svg class="ed-icon" aria-hidden="true" focusable="false"><use href="#i-eye"/></svg></button>
+                        </div>
+                        <p id="hint-key" class="ed-hint"><svg class="ed-icon" aria-hidden="true" focusable="false"><use href="#i-lock"/></svg><span>Your own key, not the one for the editor.</span></p>
+                    </div>
+
+                    <p class="ed-hint">Closing this tab or window logs you out.</p>
+
+                    <button id="login-btn" type="submit" class="ed-btn ed-btn--primary ed-btn--wide"><svg class="ed-icon" aria-hidden="true" focusable="false"><use href="#i-arrow"/></svg><span>Log in</span></button>
+                </form>
+            </div>
+        </main>
+    </div>
+
+    <!-- Filled from the private repository after the login -->
+    <div id="control-view" class="ctl" hidden></div>
+
+    <script src="../assets/recap-store.js?v=17"></script>
+    <script src="../assets/editor-ui.js?v=1"></script>
+    <script src="../assets/control-login.js?v=1"></script>
+</body>
+</html>
