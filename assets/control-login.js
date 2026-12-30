@@ -4,6 +4,8 @@
  *   login.json    check value of the control ID number
  *   control.html  the page
  *   control.js    what it does; registers window.startControl
+ *   visitors.js   the dashboard with the visitors of the website
+ * The live website uses the branch main of that repository, every other copy of the website the branch preview.
  * GitHub only hands these files out for a key that may open that repository, so the key is the real protection and
  * the ID number is an extra step. The key stays in the open tab and is sent to api.github.com only.
  */
@@ -12,6 +14,7 @@
 
     var OWNER = 'https://api.github.com/repos/ashonque/';
     var PAGE = OWNER + 'bethelyouthunited-editor-control/contents/';
+    var BRANCH = location.hostname === 'bethelyouthunited.com' ? 'main' : 'preview';
     var DATA = OWNER + 'bethelyouthunited-editor-log/';
     var KEY_FORMAT = /^github_pat_[A-Za-z0-9_]{40,200}$/;
     var LOGIN = 'byu-control', LEFT = 'byu-control-left';
@@ -63,7 +66,7 @@
 
     async function pageFile(name) {
         try {
-            return decode((await github(PAGE + name)).content);
+            return decode((await github(PAGE + name + '?ref=' + BRANCH + '&t=' + Date.now())).content);
         } catch (err) {
             if (err.status === 401) throw fail('This key is wrong, expired or was cancelled.', keyInput);
             if (err.status === 403 || err.status === 404) {
@@ -94,19 +97,24 @@
     }
 
     async function openControl() {
-        var parts = await Promise.all([pageFile('control.html'), pageFile('control.js')]);
-        var address = URL.createObjectURL(new Blob([parts[1]], { type: 'text/javascript' }));
-        await new Promise(function (resolve, reject) {
+        var parts = await Promise.all([pageFile('control.html'), pageFile('visitors.js'), pageFile('control.js')]);
+        await runScript(parts[1]);
+        await runScript(parts[2]);
+        controlView.innerHTML = parts[0];
+        loginView.hidden = true;
+        controlView.hidden = false;
+        running = window.startControl({ github: github, data: DATA, page: PAGE, decode: decode, close: close });
+    }
+
+    function runScript(text) {
+        var address = URL.createObjectURL(new Blob([text], { type: 'text/javascript' }));
+        return new Promise(function (resolve, reject) {
             var script = document.createElement('script');
             script.src = address;
             script.onload = resolve;
             script.onerror = function () { reject(fail('The control page could not be started. Please try again.')); };
             document.head.appendChild(script);
         }).finally(function () { URL.revokeObjectURL(address); });
-        controlView.innerHTML = parts[0];
-        loginView.hidden = true;
-        controlView.hidden = false;
-        running = window.startControl({ github: github, data: DATA, decode: decode, close: close });
     }
 
     /* Logged out, or the key stopped working */

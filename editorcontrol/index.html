@@ -7,8 +7,9 @@
     <meta name="robots" content="noindex, nofollow">
     <meta name="referrer" content="no-referrer">
     <!-- Only the login is here. The control page itself is in a private repository and is loaded with the key,
-         which is why scripts from blob: are allowed. The page talks only to GitHub. -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob:; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+         which is why scripts from blob: are allowed. The page talks only to GitHub, and to
+         Google for the visitor numbers. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob:; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://api.github.com https://oauth2.googleapis.com https://analyticsdata.googleapis.com; base-uri 'none'; form-action 'none'">
     <meta name="theme-color" content="#0e100f">
 
     <link rel="icon" href="../favicon.ico" sizes="any">
@@ -23,7 +24,7 @@
 
     <link rel="stylesheet" href="../assets/recap.css?v=14">
     <link rel="stylesheet" href="../assets/editor.css?v=5">
-    <link rel="stylesheet" href="../assets/control.css?v=1">
+    <link rel="stylesheet" href="../assets/control.css?v=2">
 </head>
 <body class="rcp-body ed-body">
     <!-- Icons, used as <use href="#i-..."> -->
@@ -91,6 +92,6 @@
 
     <script src="../assets/recap-store.js?v=17"></script>
     <script src="../assets/editor-ui.js?v=1"></script>
-    <script src="../assets/control-login.js?v=1"></script>
+    <script src="../assets/control-login.js?v=2"></script>
 </body>
 </html>
