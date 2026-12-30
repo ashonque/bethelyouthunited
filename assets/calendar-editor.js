@@ -150,9 +150,10 @@
             button.setAttribute('aria-pressed', String(isStart));
 
             var titles = events.map(function (ev) { return ev.title; }).join(', ');
-            button.title = titles || 'Choose this day';
+            button.title = titles || (window.EditLock.mine() ? 'Choose this day' : '');
             button.setAttribute('aria-label', dayFmt.format(new Date(iso + 'T00:00:00Z')) + (titles ? ': ' + titles : ''));
             button.addEventListener('click', function () {
+                if (!window.EditLock.mine()) return;
                 ui.setValue(fields.date.input, iso);
                 fields.date.input.dispatchEvent(new Event('change'));
                 byId('month-days').querySelector('[data-date="' + iso + '"]').focus();
@@ -407,6 +408,9 @@
                 fields.place.input.dispatchEvent(new Event('input'));
             });
         });
+
+        document.addEventListener('byu-editing', renderMonth);
+        document.addEventListener('byu-refresh', function () { if (!isBusy) load(); });
 
         /* Login from recap-editor.js */
         document.addEventListener('byu-login', function (e) {

@@ -3,7 +3,7 @@
  * All are public files in their own GitHub repository: recap.json, events.json and weekly.json.
  * Visitors read them without logging in. The editor saves them with a GitHub key that
  * works for that repository only; GitHub itself checks the key on every save.
- * The key stays in this browser until the editor logs out, and is sent to api.github.com only.
+ * The key stays in the open tab until the editor logs out or closes it, and is sent to api.github.com only.
  *
  * Recap: { date:'YYYY-MM-DD', topic, passage, summary, verse, photo, publishedAt }
  * Event: { id, title, type:'bible'|'prayer'|'special', date:'YYYY-MM-DD', endDate:'' or later date,
@@ -28,6 +28,8 @@
             '4d80c76e141683d2dfe0151aafc69c7ec5bc855605f67fe6ccf55f6f5736406c'
         ]
     };
+    var LOCK_FILE = 'https://api.github.com/repos/ashonque/bethelyouthunited-editor-log/contents/editing.json';
+    var LOCK_BRANCH = 'editing';    /* its own branch, so it never gets in the way of the login log */
     var AUTHOR = { name: 'Friday Recap Editor', email: 'noreply@bethelyouthunited.com' };
     var LIMITS = { topic: 100, passage: 80, summary: 1200, verse: 300 };
     var MAX_PHOTO_CHARS = 700000;
@@ -82,36 +84,51 @@
 
     var key = '';
 
-    /* The login is remembered in this browser until "Log out" or, if the person did not want that, in this
-       tab only until it is closed. The ID number itself is not stored. Removing a check value from ID_CHECK
-       ends the remembered logins of that person only. */
-    var LOGIN = 'byu-login';
-    var remembered = false;
+    /* The login belongs to the open tab: it survives a reload, and closing the tab or the window ends it.
+       Browsers can bring back a closed tab together with its storage, so a login that was away for longer than
+       a reload takes no longer counts. The ID number is kept too, because the others see who is editing.
+       Removing a check value from ID_CHECK ends the login of that person only. */
+    var LOGIN = 'byu-login', LEFT = 'byu-left';
+    var RELOAD_MS = 30000;
+    var me = null;      /* { id, name } */
 
     function savedLogin() {
         try {
-            var saved = JSON.parse(sessionStorage.getItem(LOGIN) || localStorage.getItem(LOGIN));
-            return saved && ID_CHECK.hashes.indexOf(saved.check) !== -1 && KEY_FORMAT.test(saved.key) && typeof saved.name === 'string' ? saved : null;
+            var saved = JSON.parse(sessionStorage.getItem(LOGIN));
+            var left = Number(sessionStorage.getItem(LEFT));
+            sessionStorage.removeItem(LEFT);
+            if (left && Date.now() - left > RELOAD_MS) return null;
+            return saved && ID_CHECK.hashes.indexOf(saved.check) !== -1 && KEY_FORMAT.test(saved.key) &&
+                typeof saved.name === 'string' && typeof saved.id === 'string' ? saved : null;
         } catch (e) {
             return null;
         }
     }
 
-    function rememberLogin(name, check, keep) {
-        forgetLogin();
+    function rememberLogin(name, check) {
         try {
-            (keep ? localStorage : sessionStorage).setItem(LOGIN, JSON.stringify({ key: key, name: name, check: check }));
-            remembered = true;
-        } catch (e) { /* storage not allowed: logged in until the page is closed */ }
+            sessionStorage.setItem(LOGIN, JSON.stringify({ key: key, id: me.id, name: name, check: check }));
+        } catch (e) { /* storage not allowed: logged in until the next reload */ }
     }
 
     function forgetLogin() {
-        remembered = false;
-        try {
-            sessionStorage.removeItem(LOGIN);
-            localStorage.removeItem(LOGIN);
-        } catch (e) { /* nothing stored */ }
+        me = null;
+        try { sessionStorage.removeItem(LOGIN); } catch (e) { /* nothing stored */ }
     }
+
+    /* Until December 2026 logins were kept in the browser after closing it. */
+    try { localStorage.removeItem(LOGIN); } catch (e) { /* nothing stored */ }
+
+    /* Coming back with the Back button */
+    window.addEventListener('pageshow', function (e) {
+        if (e.persisted && key && !savedLogin()) {
+            forgetLogin();
+            key = '';
+        }
+    });
+    window.addEventListener('pagehide', function () {
+        try { if (key) sessionStorage.setItem(LEFT, String(Date.now())); } catch (e) { /* not kept anyway */ }
+    });
 
     /* Date and time in Germany right now, as numbers. */
     function berlin(now) {
@@ -421,11 +438,12 @@
         return ID_CHECK.hashes.indexOf(hash) !== -1 ? hash : '';
     }
 
-    async function github(path, method, body) {
+    /* path: in the public repository, or a full address. leaving: finish even if the page closes. */
+    async function github(path, method, body, leaving) {
         if (!key) throw fail('Please log in first.', 'login');
         var response;
         try {
-            response = await fetch(API + path, {
+            response = await fetch(path.indexOf('https://') === 0 ? path : API + path, {
                 method: method || 'GET',
                 headers: {
                     'Accept': 'application/vnd.github+json',
@@ -435,16 +453,15 @@
                 body: body ? JSON.stringify(body) : undefined,
                 cache: 'no-store',
                 credentials: 'omit',
-                referrerPolicy: 'no-referrer'
+                referrerPolicy: 'no-referrer',
+                keepalive: Boolean(leaving)
             });
         } catch (e) {
             throw fail('GitHub could not be reached. Please check your internet connection and try again.');
         }
         if (response.ok) return response.json();
         if (response.status === 401) {
-            /* A mistyped key must not end a working login of another tab. */
-            var saved = savedLogin();
-            if (saved && saved.key === key) forgetLogin();
+            forgetLogin();
             key = '';
             throw fail('Please log in first.', 'login');
         }
@@ -507,16 +524,18 @@
             state: async function () { return state || load(); },
             forget: function () { state = null; sha = ''; },
 
-            /* GitHub refuses if someone else saved since we last looked. */
+            /* Only the person who is editing may save, and GitHub refuses if someone else saved since we last looked. */
             save: async function (value) {
                 var text = format(value);
-                var result = await github('contents/' + name, 'PUT', {
-                    message: message,
-                    content: toBase64(text),
-                    sha: sha,
-                    branch: BRANCH,
-                    committer: AUTHOR,
-                    author: AUTHOR
+                var result = await window.EditLock.whileEditing(function () {
+                    return github('contents/' + name, 'PUT', {
+                        message: message,
+                        content: toBase64(text),
+                        sha: sha,
+                        branch: BRANCH,
+                        committer: AUTHOR,
+                        author: AUTHOR
+                    });
                 });
                 sha = result.content.sha;
                 state = { current: value, previous: state.current };
@@ -793,7 +812,7 @@
         onChange: recapFile.onChange,
 
         /* Editor only. The login also opens the calendar. */
-        signIn: async function (id, value, name, keep) {
+        signIn: async function (id, value, name) {
             id = String(id || '').replace(/\s/g, '');
             value = String(value || '').trim();
             if (!id) throw fail('Please enter your ID number.', 'empty-id');
@@ -811,22 +830,41 @@
                 key = '';
                 throw err.code === 'login' ? fail('This key is wrong, expired or was cancelled.', 'key') : err;
             }
-            rememberLogin(name, check, keep);
+            me = { id: id, name: name };
+            rememberLogin(name, check);
         },
-        /* After a reload: continues the remembered login. Returns its name, or null. */
+        /* After a reload: continues the login of this tab. Returns its name, or null. */
         resume: function () {
             var saved = savedLogin();
-            if (!saved) return null;
+            if (!saved) {
+                forgetLogin();
+                return null;
+            }
             key = saved.key;
-            remembered = true;
+            me = { id: saved.id, name: saved.name };
             return saved.name;
         },
-        /* Where drafts belong: next to the login, so nothing stays behind if the login is not kept. */
-        draftStorage: function () { return sessionStorage.getItem(LOGIN) ? sessionStorage : localStorage; },
-        /* True if another tab of this browser logged out. */
-        endedElsewhere: function () { return remembered && !savedLogin(); },
+        /* { id, name } of the person who is logged in, or null */
+        me: function () { return me; },
         signOut: async function () { forgetLogin(); key = ''; recapFile.forget(); eventsFile.forget(); weeklyFile.forget(); },
         getState: recapFile.load,
+
+        /* Private file that says who is editing; edit-lock.js decides what it means. Every change needs the version
+           (sha) it is based on, so if two people try at the same moment, GitHub refuses the second one. */
+        lockFile: {
+            read: async function () {
+                var file = await github(LOCK_FILE + '?ref=' + LOCK_BRANCH + '&t=' + Date.now());
+                var value = null;
+                try { value = JSON.parse(fromBase64(file.content)); } catch (e) { /* damaged: nobody is editing */ }
+                return { value: value && typeof value === 'object' ? value : {}, sha: file.sha };
+            },
+            write: async function (value, sha, leaving) {
+                return (await github(LOCK_FILE, 'PUT', {
+                    message: 'Who is editing', content: toBase64(JSON.stringify(value) + '\n'), sha: sha,
+                    branch: LOCK_BRANCH, committer: AUTHOR, author: AUTHOR
+                }, leaving)).content.sha;
+            }
+        },
 
         publish: async function (input) {
             var checked = validate(input);

@@ -365,10 +365,17 @@
         /* Loading and saving */
         function useState(state, keepTyped) {
             hasPrevious = Boolean(state.previous);
-            loaded = true;
+            var typed = keepTyped && loaded ? names.filter(isChanged) : [];
             baseline = toFields(state.current);
-            if (keepTyped) update();
-            else fill(baseline, state.current.topicDate);
+            loaded = true;
+            if (typed.length) {
+                /* Own changes stay; everything else follows the website. */
+                names.forEach(function (name) {
+                    if (typed.indexOf(name) === -1) ui.setValue(fields[name].input, baseline[name]);
+                });
+                if (typed.indexOf('topic') === -1) topicDate = baseline.topic ? state.current.topicDate : '';
+                update();
+            } else fill(baseline, state.current.topicDate);
             document.dispatchEvent(new CustomEvent('byu-state', { detail: { part: 'weekly', value: state.current } }));
         }
 
@@ -444,6 +451,8 @@
             ui.showAlert(errorEl, '');
             ui.toast(statusEl, 'Changes discarded.', { action: { text: 'Undo', run: function () { fill(typed, typed.topicDate); } } });
         });
+
+        document.addEventListener('byu-refresh', function () { if (loaded && !isBusy) load(true); });
 
         /* Login from recap-editor.js */
         document.addEventListener('byu-login', function (e) {

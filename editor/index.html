@@ -23,7 +23,7 @@
     <link rel="shortcut icon" href="../favicon.ico">
 
     <link rel="stylesheet" href="../assets/recap.css?v=14">
-    <link rel="stylesheet" href="../assets/editor.css?v=2">
+    <link rel="stylesheet" href="../assets/editor.css?v=3">
 </head>
 <body class="rcp-body ed-body">
     <!-- Icons, used as <use href="#i-..."> -->
@@ -159,7 +159,7 @@
                             <p id="hint-key" class="ed-hint"><svg class="ed-icon" aria-hidden="true" focusable="false"><use href="#i-lock"/></svg><span>Keep it private, like a password.</span></p>
                         </div>
 
-                        <label class="ed-check"><input id="login-keep" type="checkbox" checked><span>Keep me logged in on this device</span></label>
+                        <p class="ed-hint">Closing this tab or window logs you out.</p>
 
                         <button id="login-btn" type="submit" class="ed-btn ed-btn--primary ed-btn--wide"><svg class="ed-icon" aria-hidden="true" focusable="false"><use href="#i-arrow"/></svg><span>Log in</span></button>
                     </form>
@@ -171,7 +171,7 @@
     </div>
 
     <!-- Logged-in view -->
-    <div id="editor-view" class="ed-app" hidden>
+    <div id="editor-view" class="ed-app is-reading" hidden>
         <aside class="ed-side">
             <div class="ed-brand"><svg class="ed-icon" aria-hidden="true" focusable="false"><use href="#i-cross"/></svg><div><strong>BYU Editor</strong><span>Bethel Youth United</span></div></div>
             <nav class="ed-nav" aria-label="Editor">
@@ -194,6 +194,11 @@
                 <div class="ed-top-actions">
                     <span id="site-state" class="ed-tag" role="status">Checking&hellip;</span>
                     <a id="view-live" class="ed-btn" href="../index.html" target="_blank" rel="noopener"><svg class="ed-icon" aria-hidden="true" focusable="false"><use href="#i-external"/></svg><span>View live site</span></a>
+                </div>
+                <div id="edit-lock" class="ed-lock is-checking">
+                    <span class="ed-dot" aria-hidden="true"></span>
+                    <p id="edit-lock-text" role="status">Checking who is editing&hellip;</p>
+                    <button id="edit-lock-btn" type="button" class="ed-btn" disabled>Start editing</button>
                 </div>
             </header>
 
@@ -239,7 +244,7 @@
                     <div class="ed-grid">
                         <div class="ed-col">
                             <form id="recap-form" class="ed-card ed-steps" novalidate>
-                                <fieldset class="ed-step">
+                                <fieldset class="ed-step" data-needs-editing disabled>
                                     <legend class="ed-step-title"><span class="ed-step-num">1</span>When</legend>
                                     <div class="ed-field">
                                         <label for="f-date" class="ed-label">Friday date</label>
@@ -254,7 +259,7 @@
                                     </div>
                                 </fieldset>
 
-                                <fieldset class="ed-step">
+                                <fieldset class="ed-step" data-needs-editing disabled>
                                     <legend class="ed-step-title"><span class="ed-step-num">2</span>What was shared</legend>
                                     <div class="ed-field">
                                         <div class="ed-label-row"><label for="f-topic" class="ed-label">Topic</label><span id="count-topic" class="ed-counter"></span></div>
@@ -288,7 +293,7 @@
                                     </div>
                                 </fieldset>
 
-                                <fieldset class="ed-step">
+                                <fieldset class="ed-step" data-needs-editing disabled>
                                     <legend class="ed-step-title"><span class="ed-step-num">3</span>Photo <span class="ed-optional">(optional)</span></legend>
                                     <div class="ed-field">
                                         <label id="photo-drop" class="ed-drop">
@@ -313,14 +318,14 @@
                                 <div class="ed-now-row">
                                     <p class="ed-now-text"><strong id="live-current-topic">Loading&hellip;</strong> <span id="live-current-date"></span></p>
                                     <div class="ed-now-actions">
-                                        <button id="load-current" type="button" class="ed-btn ed-btn--small" hidden><svg class="ed-icon" aria-hidden="true" focusable="false"><use href="#i-edit"/></svg><span>Edit</span></button>
-                                        <button id="delete-btn" type="button" class="ed-btn ed-btn--small ed-btn--danger" hidden><svg class="ed-icon" aria-hidden="true" focusable="false"><use href="#i-trash"/></svg><span>Delete</span></button>
+                                        <fieldset class="ed-needs-editing" data-needs-editing disabled><button id="load-current" type="button" class="ed-btn ed-btn--small" hidden><svg class="ed-icon" aria-hidden="true" focusable="false"><use href="#i-edit"/></svg><span>Edit</span></button>
+                                        <button id="delete-btn" type="button" class="ed-btn ed-btn--small ed-btn--danger" hidden><svg class="ed-icon" aria-hidden="true" focusable="false"><use href="#i-trash"/></svg><span>Delete</span></button></fieldset>
                                         <a id="live-view" class="ed-link" href="../friday-recap/" target="_blank" rel="noopener" hidden><span>View</span><svg class="ed-icon" aria-hidden="true" focusable="false"><use href="#i-arrow"/></svg></a>
                                     </div>
                                 </div>
                                 <div id="live-prev-item" class="ed-now-row" hidden>
                                     <p class="ed-now-text">Previous: <strong id="live-prev-topic"></strong> <span id="live-prev-date"></span></p>
-                                    <div class="ed-now-actions"><button id="undo-btn" type="button" class="ed-btn ed-btn--small ed-btn--gold" hidden>Restore</button></div>
+                                    <div class="ed-now-actions"><fieldset class="ed-needs-editing" data-needs-editing disabled><button id="undo-btn" type="button" class="ed-btn ed-btn--small ed-btn--gold" hidden>Restore</button></fieldset></div>
                                 </div>
                             </section>
                         </div>
@@ -350,10 +355,10 @@
                     </div>
 
                     <div class="ed-bar">
-                        <p class="ed-bar-state"><span id="draft-dot" class="ed-dot" aria-hidden="true"></span><span id="draft-state"></span><button id="draft-discard" type="button" class="ed-link ed-link--gold" hidden>Discard</button></p>
+                        <div class="ed-bar-state"><span id="draft-dot" class="ed-dot" aria-hidden="true"></span><span id="draft-state"></span><fieldset class="ed-needs-editing" data-needs-editing disabled><button id="draft-discard" type="button" class="ed-link ed-link--gold" hidden>Discard</button></fieldset></div>
                         <div class="ed-bar-actions">
-                            <button id="draft-save" type="button" class="ed-btn">Save draft</button>
-                            <button id="publish-btn" type="submit" form="recap-form" class="ed-btn ed-btn--primary"><svg class="ed-icon" aria-hidden="true" focusable="false"><use href="#i-upload"/></svg><span>Publish recap</span></button>
+                            <fieldset class="ed-needs-editing" data-needs-editing disabled><button id="draft-save" type="button" class="ed-btn">Save draft</button>
+                            <button id="publish-btn" type="submit" form="recap-form" class="ed-btn ed-btn--primary"><svg class="ed-icon" aria-hidden="true" focusable="false"><use href="#i-upload"/></svg><span>Publish recap</span></button></fieldset>
                         </div>
                     </div>
                 </section>
@@ -367,7 +372,7 @@
                     <div id="weekly-error" class="ed-alert" role="alert" hidden></div>
 
                     <div class="ed-grid">
-                        <form id="weekly-form" class="ed-col ed-groups" novalidate></form>
+                        <fieldset class="ed-needs-editing" data-needs-editing disabled><form id="weekly-form" class="ed-col ed-groups" novalidate></form></fieldset>
                         <aside class="ed-card ed-preview" aria-labelledby="weekly-preview-heading">
                             <div class="ed-preview-head">
                                 <svg class="ed-icon" aria-hidden="true" focusable="false"><use href="#i-eye"/></svg>
@@ -382,8 +387,8 @@
                     </div>
 
                     <div class="ed-bar">
-                        <p class="ed-bar-state"><span id="weekly-dot" class="ed-dot" aria-hidden="true"></span><span id="weekly-count"></span><button id="weekly-discard" type="button" class="ed-link ed-link--gold" hidden>Discard</button><button id="weekly-undo" type="button" class="ed-link ed-link--gold" hidden><svg class="ed-icon" aria-hidden="true" focusable="false"><use href="#i-undo"/></svg><span>Undo last change</span></button></p>
-                        <div class="ed-bar-actions"><button id="weekly-save" type="submit" form="weekly-form" class="ed-btn ed-btn--primary"><svg class="ed-icon" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span>Save changes</span></button></div>
+                        <div class="ed-bar-state"><span id="weekly-dot" class="ed-dot" aria-hidden="true"></span><span id="weekly-count"></span><fieldset class="ed-needs-editing" data-needs-editing disabled><button id="weekly-discard" type="button" class="ed-link ed-link--gold" hidden>Discard</button><button id="weekly-undo" type="button" class="ed-link ed-link--gold" hidden><svg class="ed-icon" aria-hidden="true" focusable="false"><use href="#i-undo"/></svg><span>Undo last change</span></button></fieldset></div>
+                        <div class="ed-bar-actions"><fieldset class="ed-needs-editing" data-needs-editing disabled><button id="weekly-save" type="submit" form="weekly-form" class="ed-btn ed-btn--primary"><svg class="ed-icon" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span>Save changes</span></button></fieldset></div>
                     </div>
                 </section>
 
@@ -399,7 +404,7 @@
                     <div id="cal-error" class="ed-alert" role="alert" hidden></div>
 
                     <div class="ed-grid">
-                        <form id="event-form" class="ed-card ed-card--gold ed-event-form" novalidate>
+                        <fieldset class="ed-needs-editing" data-needs-editing disabled><form id="event-form" class="ed-card ed-card--gold ed-event-form" novalidate>
                             <h2 id="event-form-title" class="ed-card-title">New event</h2>
 
                             <div class="ed-field">
@@ -478,7 +483,7 @@
                                 <button id="event-cancel" type="button" class="ed-btn">Clear</button>
                                 <button id="event-save" type="submit" class="ed-btn ed-btn--primary"><svg class="ed-icon" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg><span id="event-save-text">Add event</span></button>
                             </div>
-                        </form>
+                        </form></fieldset>
 
                         <div class="ed-col">
                             <section class="ed-card ed-month" aria-labelledby="month-title">
@@ -508,8 +513,8 @@
                                     <span id="event-count" class="ed-count"></span>
                                     <div class="ed-control ed-search"><svg class="ed-icon" aria-hidden="true" focusable="false"><use href="#i-search"/></svg><input id="event-search" type="search" aria-label="Search events" autocomplete="off"></div>
                                 </div>
-                                <div id="event-list"></div>
-                                <div id="event-undo-wrap" class="ed-events-foot" hidden><button id="event-undo" type="button" class="ed-link ed-link--gold" hidden><svg class="ed-icon" aria-hidden="true" focusable="false"><use href="#i-undo"/></svg><span>Undo last change</span></button></div>
+                                <fieldset class="ed-needs-editing" data-needs-editing disabled><div id="event-list"></div></fieldset>
+                                <div id="event-undo-wrap" class="ed-events-foot" hidden><fieldset class="ed-needs-editing" data-needs-editing disabled><button id="event-undo" type="button" class="ed-link ed-link--gold" hidden><svg class="ed-icon" aria-hidden="true" focusable="false"><use href="#i-undo"/></svg><span>Undo last change</span></button></fieldset></div>
                             </section>
                         </div>
                     </div>
@@ -533,6 +538,17 @@
             <div class="rcp-dialog-actions">
                 <button id="publish-cancel" type="button" class="rcp-btn rcp-btn--ghost">Cancel</button>
                 <button id="publish-confirm" type="button" class="rcp-btn rcp-btn--primary">Publish recap</button>
+            </div>
+        </div>
+    </dialog>
+
+    <dialog id="stop-dialog" class="rcp-dialog" aria-labelledby="stop-dialog-title">
+        <div class="rcp-dialog-inner">
+            <h2 id="stop-dialog-title" class="rcp-dialog-title">Stop without saving?</h2>
+            <p class="rcp-dialog-text">You have changes in This Week or in the Calendar form that are not saved. Visitors do not see them. They stay here only until you close this tab.</p>
+            <div class="rcp-dialog-actions">
+                <button id="stop-cancel" type="button" class="rcp-btn rcp-btn--ghost">Keep editing</button>
+                <button id="stop-confirm" type="button" class="rcp-btn rcp-btn--primary">Stop editing</button>
             </div>
         </div>
     </dialog>
@@ -581,11 +597,12 @@
         </div>
     </dialog>
 
-    <script src="../assets/recap-store.js?v=14"></script>
+    <script src="../assets/recap-store.js?v=15"></script>
     <script src="../assets/recap-page.js?v=14"></script>
     <script src="../assets/editor-shell.js?v=1"></script>
-    <script src="../assets/recap-editor.js?v=15"></script>
-    <script src="../assets/calendar-editor.js?v=4"></script>
-    <script src="../assets/weekly-editor.js?v=2"></script>
+    <script src="../assets/edit-lock.js?v=1"></script>
+    <script src="../assets/recap-editor.js?v=16"></script>
+    <script src="../assets/calendar-editor.js?v=5"></script>
+    <script src="../assets/weekly-editor.js?v=3"></script>
 </body>
 </html>

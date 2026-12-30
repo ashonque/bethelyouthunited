@@ -97,7 +97,6 @@
         var loginName = byId('login-name');
         var loginId = byId('login-id');
         var loginKey = byId('login-key');
-        var loginKeep = byId('login-keep');
         var loginError = byId('login-error');
         var logNote = byId('log-note');
 
@@ -212,7 +211,9 @@
             if (currentPhoto) photoThumbImg.src = currentPhoto;
             else photoThumbImg.removeAttribute('src');
             photoDropText.textContent = photoProcessing ? 'Preparing photo\u2026' : PHOTO_PROMPT;
-            window.renderRecap(byId('preview-container'), getFormData(), { isPreview: true });
+            /* Without a text of their own, readers see the recap that is on the website. */
+            var shown = !window.EditLock.mine() && isFormEmpty() && website.current ? website.current : getFormData();
+            window.renderRecap(byId('preview-container'), shown, { isPreview: true });
             updateDraftBar();
         }
 
@@ -234,7 +235,7 @@
         /* Drafts are kept in this browser only. */
         function readDraft() {
             try {
-                var draft = JSON.parse(store.draftStorage().getItem(DRAFT));
+                var draft = JSON.parse(localStorage.getItem(DRAFT));
                 return draft && typeof draft === 'object' && draft.savedAt ? draft : null;
             } catch (e) {
                 return null;
@@ -246,7 +247,7 @@
             hasUnsavedText = false;
             draftSavedAt = 0;
             draftFailed = false;
-            try { store.draftStorage().removeItem(DRAFT); } catch (e) { /* nothing stored */ }
+            try { localStorage.removeItem(DRAFT); } catch (e) { /* nothing stored */ }
         }
 
         function saveDraft() {
@@ -256,7 +257,7 @@
             } else {
                 var draft = Object.assign(getFormData(), { consent: consent.checked, savedAt: Date.now() });
                 try {
-                    store.draftStorage().setItem(DRAFT, JSON.stringify(draft));
+                    localStorage.setItem(DRAFT, JSON.stringify(draft));
                     draftSavedAt = draft.savedAt;
                     draftFailed = false;
                     hasUnsavedText = false;
@@ -389,12 +390,12 @@
         fields.photo.input.addEventListener('change', function () {
             if (fields.photo.input.files[0]) takePhoto(fields.photo.input.files[0]);
         });
-        photoDrop.addEventListener('dragover', function () { photoDrop.classList.add('is-over'); });
+        photoDrop.addEventListener('dragover', function () { if (window.EditLock.mine()) photoDrop.classList.add('is-over'); });
         ['dragleave', 'drop'].forEach(function (type) {
             photoDrop.addEventListener(type, function () { photoDrop.classList.remove('is-over'); });
         });
         photoDrop.addEventListener('drop', function (e) {
-            if (e.dataTransfer.files[0]) takePhoto(e.dataTransfer.files[0]);
+            if (window.EditLock.mine() && e.dataTransfer.files[0]) takePhoto(e.dataTransfer.files[0]);
         });
         /* A photo dropped beside the box must not replace the page. */
         ['dragover', 'drop'].forEach(function (type) {
@@ -433,7 +434,7 @@
             byId('live-prev-date').textContent = previous ? '\u00B7 ' + ui.shortDate(previous.date) : '';
             byId('live-prev-item').hidden = !previous;
             undoBtn.hidden = !previous;
-            updateDraftBar();
+            updateForm();
             document.dispatchEvent(new CustomEvent('byu-state', { detail: { part: 'recap', value: current } }));
         }
 
@@ -456,6 +457,7 @@
             if (editorView.hidden) return;      /* already logged out while something was loading */
             preserveDraftOnRelogin = true;
             window.LoginLog.lost();
+            window.EditLock.leave();
             showLoginView('Your key no longer works. Please log in again; what you typed is still here.');
             (loginName.value.trim() ? loginId : loginName).focus();
         }
@@ -497,20 +499,10 @@
             });
         }
 
-        /* Logging out in one tab logs out the others; what was typed there is kept. */
-        function followLogout() {
-            if (editorView.hidden || !store.endedElsewhere()) return;
-            window.LoginLog.end().catch(function () {});
-            store.signOut();
-            preserveDraftOnRelogin = true;
-            showLoginView('You logged out in another tab. What you typed here is still here after you log in again.');
-        }
-        window.addEventListener('storage', followLogout);
-        window.addEventListener('pageshow', followLogout);
-
         logoutBtn.addEventListener('click', function () {
             if (isBusy) return;
             if (hasUnsavedText) saveDraft();
+            window.EditLock.leave();
             window.LoginLog.end().catch(function () {});
             store.signOut();
             preserveDraftOnRelogin = false;
@@ -549,7 +541,7 @@
                 return;
             }
             loginBtn.disabled = true;
-            store.signIn(loginId.value, loginKey.value, name, loginKeep.checked)
+            store.signIn(loginId.value, loginKey.value, name)
                 .then(function () {
                     loginId.value = '';
                     loginKey.value = '';
@@ -679,7 +671,15 @@
         });
         setupDialog(loadDialog, 'load', loadCurrentBtn, editPublished);
 
-        /* A remembered login continues once the other pages are ready too. */
+        document.addEventListener('byu-editing', function () {
+            if (!editorView.hidden && hasUnsavedText) saveDraft();
+            updateForm();
+        });
+        document.addEventListener('byu-refresh', function () {
+            if (!isBusy) refreshState().catch(function (err) { if (err.code === 'login') handleSessionLoss(); });
+        });
+
+        /* After a reload the login continues, once the other pages are ready too. */
         setTimeout(function () {
             var name = store.resume();
             if (name === null) showLoginView('');

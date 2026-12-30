@@ -1,7 +1,7 @@
 /* Custom properties and base rules for the editor page. */
 html:has(.ed-body) {
     color-scheme: dark;
-    scroll-padding: 7rem 0 6rem;    /* fields never end up behind the bars */
+    scroll-padding: 10rem 0 6rem;    /* fields never end up behind the bars */
 }
 
 .ed-body {
@@ -33,6 +33,7 @@ html:has(.ed-body) {
     --ed-radius: 0.833rem;
     --ed-radius-sm: 0.55rem;
     --ed-topbar-h: 4.45rem;
+    --ed-lock-h: 3.7rem;
     --ed-sidebar-w: 18.9rem;
     --ed-pad-x: clamp(1rem, 2.5vw, 2.25rem);
 
@@ -861,6 +862,89 @@ html:has(.ed-body) {
     align-items: center;
     gap: 0.75rem;
     flex-wrap: wrap;
+}
+
+/* Who is editing: a line of its own in the bar at the top */
+.ed-lock {
+    flex: 1 0 100%;
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    min-width: 0;
+    padding: 0.4rem 0.45rem 0.4rem 0.9rem;
+    border: 1px solid var(--ed-border);
+    border-radius: var(--ed-radius-sm);
+    background: var(--ed-surface);
+    font-size: max(0.94rem, 13px);
+    line-height: 1.4;
+}
+
+.ed-lock p {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: var(--ed-text);
+}
+
+.ed-lock .ed-btn {
+    flex: none;
+}
+
+.ed-lock .ed-dot {
+    background: var(--ed-subtle);
+}
+
+.ed-lock.is-mine {
+    background: var(--ed-green-tint);
+    border-color: rgba(107, 192, 124, 0.5);
+}
+
+.ed-lock.is-mine .ed-dot {
+    background: var(--ed-green);
+}
+
+.ed-lock.is-other,
+.ed-lock.is-failed {
+    background: var(--ed-gold-tint);
+    border-color: var(--ed-gold-border);
+}
+
+.ed-lock.is-other .ed-dot,
+.ed-lock.is-failed .ed-dot {
+    background: var(--ed-gold);
+}
+
+/* Switches its buttons and fields off without changing the layout */
+.ed-needs-editing {
+    display: contents;
+    min-width: 0;
+}
+
+/* Reading: texts stay easy to read, only the frames step back */
+.ed-app.is-reading .ed-control:has(:disabled) {
+    opacity: 1;
+    background: transparent;
+    border-color: var(--ed-border);
+    cursor: default;
+}
+
+.ed-app.is-reading :is(input, textarea, select):disabled {
+    -webkit-text-fill-color: currentColor;
+    opacity: 1;
+    cursor: default;
+}
+
+.ed-app.is-reading .ed-picker > input:disabled {
+    -webkit-text-fill-color: transparent;
+}
+
+.ed-app.is-reading :is(.ed-drop, .ed-type, .ed-check, .ed-chip, .ed-allday) {
+    cursor: default;
+    opacity: 0.6;
+}
+
+.ed-app.is-reading .ed-drop input {
+    opacity: 0;
 }
 
 .ed-content {
@@ -3208,8 +3292,8 @@ legend.ed-label {
 
     .ed-preview {
         position: sticky;
-        top: calc(var(--ed-topbar-h) + 1.25rem);
-        max-height: calc(100vh - var(--ed-topbar-h) - 6.75rem);
+        top: calc(var(--ed-topbar-h) + var(--ed-lock-h) + 1.25rem);
+        max-height: calc(100vh - var(--ed-topbar-h) - var(--ed-lock-h) - 6.75rem);
     }
 }
 
